@@ -28,4 +28,6 @@ contextBridge.exposeInMainWorld('navo', {
   watchScan: dirs => ipcRenderer.invoke('watch-scan', dirs),
   pickWatchFolder: () => ipcRenderer.invoke('pick-watch-folder'),
   onWatchFiles: cb => ipcRenderer.on('watch-files', (_e, p) => cb(p)),
+  onWatchChanged: cb => ipcRenderer.on('watch-changed', () => cb()),
+  pathsExist: paths => ipcRenderer.invoke('paths-exist', paths),
 });

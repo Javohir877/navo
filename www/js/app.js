@@ -152,6 +152,13 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.3.3': [
+    "Kompyuterda o'chirilgan yoki boshqa joyga ko'chirilgan qo'shiqlar kutubxonadan o'zi yo'qoladi",
+    "Ko'chirilgan qo'shiqni yangi joyidan qo'shsangiz takror bo'lmaydi — yoqtirish, tinglashlar va pleylistlar saqlanadi",
+    "Avval paydo bo'lgan bir xil qo'shiqlar bittaga birlashtirildi",
+    "Telefonda ulangan papkadan o'chirilgan qo'shiqlar ham kutubxonadan olinadi",
+    "Qo'shiqlar / Ijrochilar / Albomlar tugmalari ixchamroq",
+  ],
   '1.3.2': [
     "Ekran o'chganda effektlar (Slowed, Reverb, Concert Hall…) bilan ham ovoz endi qotmaydi: telefon uchun reverb qaytadan yozildi",
     "Ekran o'chiq paytda yangi qo'shiq boshlanganda ortiqcha og'ir ish qilinmaydi — ovoz silliq o'tadi",
@@ -245,7 +252,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.2';
+  return appVer || '1.3.3';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -2035,6 +2042,18 @@ function stripTrack(t) { const o = { ...t }; delete o._forced; return o; }
 let addSeq = 0;
 async function addTrack(m, blob) {
   if (S.tracks.has(m.id)) return false;
+  // the same song already in the library? A copy whose file still exists -> skip;
+  // one whose file was moved/deleted -> the new file takes its place (likes, plays, playlists kept)
+  const sig = songSig(m), stale = [];
+  for (const o of S.tracks.values()) {
+    if (!sameSong(songSig(o), sig, false)) continue;
+    if (o.path && IS_DESKTOP && NAVO.pathsExist) {
+      let st = 2;
+      try { st = ((await NAVO.pathsExist([o.path]))[0] || {}).s; } catch { /* */ }
+      if (st === 0) { stale.push(o); continue; }
+    }
+    if (sameSong(songSig(o), sig, true)) return false;
+  }
   let artKey = null;
   if (m.art) {
     artKey = artKeyFor(m);
@@ -2052,13 +2071,156 @@ async function addTrack(m, blob) {
     duration: m.duration || 0, ext: m.ext || '', path: m.path || null, artKey, fav: false,
     addedAt: Date.now() * 1000 + (addSeq++ % 1000), year: m.year || null, trackNo: m.trackNo || null,
     sampleRate: m.sampleRate || null, bitrate: m.bitrate || null, bitsPerSample: m.bitsPerSample || null,
+    size: m.size || (blob && blob.size) || null, file: m.file || (m.path ? m.path.split(/[\\/]/).pop() : null),
   };
+  const g = takeGhost(t);
+  if (g) { absorb(t, g); ghostPlaylists(g, t.id); }
   if (blob) await DB.put('blobs', blob, t.id);
   await DB.put('tracks', t);
   S.tracks.set(t.id, t);
   S.order.push(t.id);
   if (!artKey) setTimeout(() => queueCover(t.id), 0);
+  if (stale.length) await dropTracks(stale.map(o => ({ t: o, into: t })));
   return true;
+}
+
+/* ---------- songs whose files were deleted or moved ----------
+   PC: every song's file is checked at start, when Navo comes back to the front and when a
+   watched folder changes. A song whose file is gone leaves the library; if the same song is
+   still there from another place it inherits the likes, plays and playlists, otherwise they
+   are remembered (navo.gone) and come back when the file is added again from its new place. */
+const normFile = n => srchTxt(String(n || '').replace(/^.*[\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, ''));
+const sigCache = new WeakMap();
+function songSig(t) {
+  const c = sigCache.get(t);
+  if (c && c.ti0 === t.title && c.ar0 === t.artist && c.d === (+t.duration || 0) && c.z === (t.size || 0)) return c;
+  const sg = { ti0: t.title, ar0: t.artist, n: normFile(t.file || t.path || ''), ti: srchTxt(t.title), ar: srchTxt(t.artist), d: +t.duration || 0, z: t.size || 0 };
+  sigCache.set(t, sg);
+  return sg;
+}
+// strict: also the same size when both sizes are known (an exact copy, not just the same song)
+function sameSong(a, b, strict) {
+  if (a.z && b.z && a.z !== b.z && strict) return false;
+  // length unknown on one side: the same size, or (size unknown too) the very same file name
+  const durOk = a.d > 0 && b.d > 0 ? Math.abs(a.d - b.d) < 1.2 : a.z && b.z ? a.z === b.z : !!(a.n && a.n === b.n);
+  if (!durOk) return false;
+  return !!((a.n && a.n === b.n) || (a.ti && a.ti === b.ti && a.ar === b.ar));
+}
+let GONE = [];
+try { GONE = (JSON.parse(localStorage.getItem('navo.gone') || '[]') || []).filter(g => g && g.sig); } catch { GONE = []; }
+const saveGone = () => { try { localStorage.setItem('navo.gone', JSON.stringify(GONE.slice(-3000))); } catch { /* */ } };
+function takeGhost(t) {
+  if (!GONE.length) return null;
+  const sg = songSig(t);
+  const k = GONE.findIndex(g => sameSong(g.sig, sg, false));
+  if (k < 0) return null;
+  const g = GONE.splice(k, 1)[0];
+  saveGone();
+  return g;
+}
+function absorb(t, o) {
+  t.fav = !!(t.fav || o.fav);
+  t.plays = (t.plays || 0) + (o.plays || 0);
+  t.listened = (t.listened || 0) + (o.listened || 0);
+  if ((o.lastPlayed || 0) > (t.lastPlayed || 0)) t.lastPlayed = o.lastPlayed;
+  if (o.addedAt && (!t.addedAt || o.addedAt < t.addedAt)) t.addedAt = o.addedAt;
+  if (typeof t.loud !== 'number' && typeof o.loud === 'number') t.loud = o.loud;
+  if (!t.artKey && o.artKey && S.thumbs.has(o.artKey)) t.artKey = o.artKey;
+  if (!t.plays) delete t.plays;
+  if (!t.listened) delete t.listened;
+}
+function ghostPlaylists(g, id) {
+  let ch = false;
+  for (const [pid, at] of g.pls || []) {
+    const p = plGet(pid);
+    if (!p || p.ids.includes(id)) continue;
+    p.ids.splice(Math.min(at, p.ids.length), 0, id); ch = true;
+  }
+  if (ch) { plSave(); renderPlSide(); }
+}
+// list: [{ t, into }] - "into" is the track that takes over (or null: remember it in navo.gone)
+async function dropTracks(list) {
+  if (!list.length) return;
+  let curGone = false;
+  for (const { t, into } of list) {
+    const id = t.id;
+    if (into) {
+      absorb(into, t);
+      await DB.put('tracks', stripTrack(into)).catch(() => {});
+    } else {
+      GONE.push({ id, sig: { ...songSig(t) }, fav: t.fav, plays: t.plays, listened: t.listened, lastPlayed: t.lastPlayed, addedAt: t.addedAt, loud: t.loud, artKey: t.artKey,
+        pls: PL.list.map(p => [p.id, p.ids.indexOf(id)]).filter(x => x[1] > -1), at: Date.now() });
+    }
+    for (const p of PL.list) {
+      const k = p.ids.indexOf(id);
+      if (k < 0) continue;
+      if (into && !p.ids.includes(into.id)) p.ids[k] = into.id; else p.ids.splice(k, 1);
+    }
+    const qi = S.queue.indexOf(id);
+    if (qi > -1 && id !== S.currentId) {
+      if (into && !S.queue.includes(into.id)) S.queue[qi] = into.id;
+      else { S.queue.splice(qi, 1); if (qi < S.qIndex) S.qIndex--; }
+    }
+    if (S.unshuffled) S.unshuffled = S.unshuffled.filter(x => x !== id);
+    if (t.path) W.seen.delete('p:' + t.path.toLowerCase());     // if it comes back to a watched folder, take it again
+    if (W.ids[id]) { if (W.ids[id].k) W.seen.delete(W.ids[id].k); delete W.ids[id]; }
+    await DB.del('tracks', id).catch(() => {});
+    await DB.del('blobs', id).catch(() => {});
+    S.tracks.delete(id);
+    if (id === S.currentId) curGone = true;
+  }
+  const ids = new Set(list.map(x => x.t.id));
+  S.order = S.order.filter(x => !ids.has(x));
+  if (curGone) {
+    const qi = S.queue.indexOf(S.currentId);
+    if (qi > -1) { S.queue.splice(qi, 1); if (qi < S.qIndex) S.qIndex--; }
+    audio.pause(); audio.removeAttribute('src'); audio.load();
+    S.currentId = null; S.playing = false; syncPlayState();
+    if (S.queue.length) loadIndex(Math.max(0, Math.min(S.qIndex, S.queue.length - 1)), false);
+    else $$('.cur-art').forEach(img => { img.src = 'img/logo.svg'; });
+  }
+  plSave(); saveGone(); saveWatch(); persist();
+  renderList(); renderNext(); renderPlSide();
+}
+function goneToast(plan) {
+  const merged = plan.filter(x => x.into).length, removed = plan.length - merged;
+  toast(removed && merged ? `${removed} ta qo'shiq fayli topilmadi, ${merged} ta takror birlashtirildi`
+    : removed ? `${removed} ta qo'shiqning fayli topilmadi — kutubxonadan olib tashlandi`
+    : `${merged} ta takror qo'shiq birlashtirildi`);
+}
+let pruneBusy = false, pruneAt = 0;
+async function pruneMissing() {
+  if (!IS_DESKTOP || !NAVO.pathsExist || pruneBusy) return 0;
+  pruneBusy = true; pruneAt = Date.now();
+  try {
+    const all = [...S.tracks.values()].filter(t => t.path);
+    const gone = [];
+    for (let i = 0; i < all.length; i += 1500) {
+      const part = all.slice(i, i + 1500);
+      const r = await NAVO.pathsExist(part.map(t => t.path));
+      part.forEach((t, k) => {
+        const x = r[k] || {};
+        if (x.s === 0) gone.push(t);
+        else if (x.s === 1 && x.size && t.size !== x.size) { t.size = x.size; DB.put('tracks', stripTrack(t)).catch(() => {}); }
+      });
+    }
+    // never pull the song that is playing right now out from under the listener
+    const now = gone.filter(t => S.tracks.has(t.id) && !(t.id === S.currentId && !audio.paused));
+    if (!now.length) return 0;
+    const goneIds = new Set(gone.map(t => t.id));
+    const live = [...S.tracks.values()].filter(t => !goneIds.has(t.id));
+    const plan = now.map(t => { const sg = songSig(t); return { t, into: live.find(o => sameSong(songSig(o), sg, false)) || null }; });
+    await dropTracks(plan);
+    goneToast(plan);
+    return plan.length;
+  } catch (e) { console.warn('prune', e); return 0; }
+  finally { pruneBusy = false; }
+}
+function initPrune() {
+  if (!IS_DESKTOP || !NAVO.pathsExist) return;
+  setTimeout(pruneMissing, 1200);
+  window.addEventListener('focus', () => { if (Date.now() - pruneAt > 4000) pruneMissing(); });
+  if (NAVO.onWatchChanged) NAVO.onWatchChanged(() => pruneMissing());
 }
 
 async function addDesktopItems(items) {
@@ -2121,7 +2283,7 @@ async function importFiles(fileList, quiet = false) {
     const trackNo = tags.track ? parseInt(String(tags.track), 10) || null : null;
     const ok = await addTrack({
       id, title: tags.title || baseName(f.name), artist: tags.artist || '', album: tags.album || '',
-      duration, ext: extOf(f.name), art, year: tags.year, trackNo,
+      duration, ext: extOf(f.name), art, year: tags.year, trackNo, size: f.size, file: f.name,
     }, f);
     if (ok) added++;
     if (!quiet && k % 5 === 4) renderList();
@@ -2139,11 +2301,12 @@ async function importFiles(fileList, quiet = false) {
    Every file is imported once; deleting a song from the library doesn't bring it back. */
 const NativeFolders = (!IS_DESKTOP && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.capacitorExports)
   ? window.capacitorExports.registerPlugin('NavoFolders') : null;
-const W = { list: [], seen: new Set(), busy: false, again: false };
+const W = { list: [], seen: new Set(), ids: {}, busy: false, again: false };
+try { W.ids = JSON.parse(localStorage.getItem('navo.watchIds') || '{}') || {}; } catch { W.ids = {}; }
 try { W.list = JSON.parse(localStorage.getItem('navo.watch') || '[]'); } catch { W.list = []; }
 try { W.seen = new Set(JSON.parse(localStorage.getItem('navo.watchSeen') || '[]')); } catch { W.seen = new Set(); }
 const saveWatch = () => {
-  try { localStorage.setItem('navo.watch', JSON.stringify(W.list)); localStorage.setItem('navo.watchSeen', JSON.stringify([...W.seen])); } catch { /* */ }
+  try { localStorage.setItem('navo.watch', JSON.stringify(W.list)); localStorage.setItem('navo.watchSeen', JSON.stringify([...W.seen])); localStorage.setItem('navo.watchIds', JSON.stringify(W.ids)); } catch { /* */ }
 };
 function renderWatch() {
   const box = $('#watchList');
@@ -2193,18 +2356,38 @@ async function importWatchedPaths(paths, loud) {
 }
 async function syncWatchAndroid(loud) {
   let added = 0, anyFile = false;
+  const idOf = f => 'f_' + hashStr(`${f.name}|${f.size}|${f.modified}`);
+  // 1) read every folder
+  const scans = [], gone = [];
   for (const w of W.list) {
     if (!w.uri) continue;
     let files;
     try { files = (await NativeFolders.scan({ uri: w.uri })).files || []; w.bad = false; }
     catch (e) { if (/denied/.test(String(e && e.message))) w.bad = true; continue; }
+    scans.push({ w, files });
+    const here = new Set(files.map(idOf));
+    files.forEach(f => { const id = idOf(f); if (S.tracks.has(id) && !W.ids[id]) W.ids[id] = { u: w.uri, k: 'u:' + f.uri + '|' + f.size }; });
+    // songs taken from this folder whose file is no longer in it (an empty answer is not trusted:
+    // a memory card that is not mounted looks the same)
+    if (files.length) for (const id in W.ids) if (W.ids[id].u === w.uri && !here.has(id) && S.tracks.has(id)) gone.push(S.tracks.get(id));
+  }
+  // 2) songs deleted (or moved) there leave the library first, so a moved one is taken again
+  //    from its new place below and gets its likes, plays and playlists back
+  const drop = gone.filter(t => !(t.id === S.currentId && !audio.paused));
+  let plan = [];
+  if (drop.length) {
+    plan = drop.map(t => ({ t, into: null }));
+    await dropTracks(plan);
+  }
+  // 3) new files
+  for (const { w, files } of scans) {
     const fresh = files.filter(f => !W.seen.has('u:' + f.uri + '|' + f.size));
     for (let k = 0; k < fresh.length; k++) {
       const f = fresh[k], key = 'u:' + f.uri + '|' + f.size;
       anyFile = true;
       if (fresh.length > 2) toast(`Papkadan qo'shilmoqda… ${k + 1}/${fresh.length}`, true);
       // same id importFiles() would give it -> already in the library, nothing to copy
-      if (S.tracks.has('f_' + hashStr(`${f.name}|${f.size}|${f.modified}`))) { W.seen.add(key); continue; }
+      if (S.tracks.has(idOf(f))) { W.seen.add(key); W.ids[idOf(f)] = { u: w.uri, k: key }; continue; }
       try {
         const { path } = await NativeFolders.copy({ uri: f.uri });
         const r = await fetch(window.Capacitor.convertFileSrc('file://' + path));
@@ -2214,12 +2397,16 @@ async function syncWatchAndroid(loud) {
         const ids = await importFiles([file], true);
         added += (ids && ids.added) || 0;
         W.seen.add(key);
+        if (ids && ids[0] && S.tracks.has(ids[0])) W.ids[ids[0]] = { u: w.uri, k: key };
       } catch (e) { console.warn('watch import', f.name, e); }
       if (k % 10 === 9) { saveWatch(); NativeFolders.clear().catch(() => {}); }
     }
   }
   NativeFolders.clear().catch(() => {});
   saveWatch(); renderWatch();
+  // moved, not deleted: those got their place back above; tell only about the really deleted ones
+  const lost = plan.filter(x => GONE.some(g => g.id === x.t.id)).length;
+  if (lost) { hideToast(0); toast(`${lost} ta qo'shiqning fayli o'chirilgan — kutubxonadan olib tashlandi`); if (!added) return; }
   watchDone(added, loud || (anyFile && added));
 }
 async function syncWatch(loud = false) {
@@ -3961,6 +4148,7 @@ async function boot() {
   updateProgress(true);
   renderNext();
   initWatch();
+  initPrune();
   // find pictures for songs that were added without one
   setTimeout(() => S.order.forEach(queueCover), 1500);
   // intro: let the logo animation play briefly, then reveal the app
@@ -3997,6 +4185,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();

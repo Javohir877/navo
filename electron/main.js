@@ -188,7 +188,9 @@ async function folderCover(dir) {
 async function parseTrack(file) {
   if (!mm) mm = await import('music-metadata');
   const id = 'p_' + crypto.createHash('sha1').update(file.toLowerCase()).digest('hex').slice(0, 20);
-  const base = { id, path: file, ext: extOf(file), title: path.basename(file, path.extname(file)), artist: '', album: '' };
+  let size = 0;
+  try { size = (await fsp.stat(file)).size; } catch { /* */ }
+  const base = { id, path: file, size, file: path.basename(file), ext: extOf(file), title: path.basename(file, path.extname(file)), artist: '', album: '' };
   try {
     const meta = await mm.parseFile(file, { skipPostHeaders: true });
     const c = meta.common, f = meta.format;
@@ -297,6 +299,12 @@ function settle(file, lastSize = -1, tries = 0) {
     clearTimeout(batchTimer); batchTimer = setTimeout(flushBatch, 700);
   }, 1500));
 }
+// any change (a file or a whole folder deleted, renamed or moved away): let the UI re-check its songs
+let changedTimer = 0;
+function watchChanged() {
+  clearTimeout(changedTimer);
+  changedTimer = setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.send('watch-changed'); }, 2500);
+}
 function setWatched(dirs) {
   const want = new Set((Array.isArray(dirs) ? dirs : []).filter(d => typeof d === 'string'));
   for (const [d, w] of watchers) if (!want.has(d)) { try { w.close(); } catch { /* */ } watchers.delete(d); }
@@ -304,6 +312,7 @@ function setWatched(dirs) {
     if (watchers.has(d)) continue;
     try {
       const w = fs.watch(d, { recursive: true }, (_ev, name) => {
+        watchChanged();
         if (!name || !AUDIO_SET.has(extOf(String(name)))) return;
         settle(path.join(d, String(name)));
       });
@@ -315,6 +324,22 @@ function setWatched(dirs) {
 }
 ipcMain.handle('watch-set', (_e, dirs) => setWatched(dirs));
 ipcMain.handle('watch-scan', (_e, dirs) => expandPaths((Array.isArray(dirs) ? dirs : []).filter(d => typeof d === 'string')));
+/* Which library files are still there? s: 1 = present (with size), 0 = gone (its drive is there),
+   2 = unknown (drive/network share missing or busy) -> never treated as deleted. */
+ipcMain.handle('paths-exist', async (_e, paths) => {
+  if (!Array.isArray(paths)) return [];
+  const roots = new Map();
+  const rootOk = r => { if (!roots.has(r)) roots.set(r, fsp.stat(r).then(() => true, () => false)); return roots.get(r); };
+  return Promise.all(paths.map(async p => {
+    if (typeof p !== 'string' || !p) return { s: 2 };
+    try { const st = await fsp.stat(p); return st.isFile() ? { s: 1, size: st.size } : { s: 0 }; }
+    catch (err) {
+      if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) return { s: 2 };
+      const root = path.parse(p).root;
+      return { s: root && await rootOk(root) ? 0 : 2 };
+    }
+  }));
+});
 ipcMain.handle('pick-watch-folder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Kuzatiladigan papkani tanlang', properties: ['openDirectory'] });
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
