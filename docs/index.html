@@ -42,7 +42,7 @@
   <div class="news">
     <a class="news-card" href="#download">
       <span class="nc-art nc-a"><svg viewBox="0 0 24 24"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg></span>
-      <span class="nc-t"><b>Navo <span id="newsVer">1.3.4</span> <em>Yangi!</em></b><small>Ko'chirilgan qo'shiqlar takrorlanmaydi, kutubxona o'zi tozalanadi.</small></span>
+      <span class="nc-t"><b>Navo <span id="newsVer">1.3.4</span> <em>Yangi!</em></b><small id="newsTxt">O'chirilgan qo'shiqni bir bosishda qaytarish, telefonda yangi qulay menyu.</small></span>
     </a>
     <a class="news-card" href="#features">
       <span class="nc-art nc-b"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
@@ -61,6 +61,7 @@
     <ul class="menu-links">
       <li><a href="#top">Boshlash</a></li>
       <li><a href="#features">Imkoniyatlar</a></li>
+      <li><a href="#why">Nega Navo</a></li>
       <li><a href="#look">Ko'rinish</a></li>
       <li><a href="#download">Yuklab olish</a></li>
       <li><a href="#install">O'rnatish</a></li>
@@ -87,16 +88,34 @@
       </h1>
     </div>
     <div class="hero-side">
+      <!-- a working mini Navo player: press play and the whole page moves with the beat -->
+      <div class="hp">
+        <div class="hp-row">
+          <div class="hp-cover"><div class="hp-rings"></div><div class="hp-glow"></div></div>
+          <div class="hp-info">
+            <span class="hp-lbl"><i class="hp-live"></i><span id="hpLbl">Demo bit · 140 BPM</span></span>
+            <b>Zarba 140</b>
+            <small id="hpSub">Bosing — sahifa bit bilan sakraydi</small>
+            <div class="hp-viz" id="hpViz"></div>
+          </div>
+        </div>
+        <div class="hp-bar"><i id="hpProg"></i></div>
+        <div class="hp-ctl">
+          <span class="hp-t" id="hpCur">0:00</span>
+          <span class="hp-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span>
+          <span class="hp-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="f" d="M19 20 9 12l10-8zM5 4h2v16H5z"/></svg></span>
+          <button class="hp-play" id="beatBtn" aria-pressed="false" aria-label="Zarbani eshiting"><svg viewBox="0 0 24 24"><path class="p-play" d="M8 5v14l11-7z"/><path class="p-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <span class="hp-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="f" d="m5 4 10 8-10 8zM17 4h2v16h-2z"/></svg></span>
+          <span class="hp-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></span>
+          <span class="hp-t">3:33</span>
+        </div>
+      </div>
       <p class="lead">Har bir bass zarbasi bilan birga nafas oladigan musiqa pleyeri. Reklamasiz, ro'yxatdan o'tmasdan, internetsiz.</p>
       <div class="cta">
         <a class="btn btn-solid" id="mainDl" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-Setup.exe">
           <span class="b-ic" id="mainIc"></span>
           <span class="b-t"><b id="mainDlLabel">Windows uchun yuklab olish</b><small id="mainDlSub">Windows 10 / 11 · 83 MB</small></span>
         </a>
-        <button class="btn btn-play" id="beatBtn" aria-pressed="false">
-          <span class="pl-ic"><svg viewBox="0 0 24 24"><path class="p-play" d="M8 5v14l11-7z"/><path class="p-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></span>
-          <span class="b-t"><b>Zarbani eshiting</b><small>sahifa bit bilan sakraydi</small></span>
-        </button>
       </div>
       <a class="other" href="#download">Boshqa qurilma — Android, Linux, portativ ↓</a>
     </div>
@@ -126,6 +145,29 @@
       <li><span class="f-no">08</span><h3>Statistika va tarix</h3><p>Eng ko'p tinglaganlaringiz, jami vaqt, sevimli ijrochi va yaqinda nima eshitganingiz.</p></li>
       <li><span class="f-no">09</span><h3>10 polosali ekvalayzer va uyqu taymeri</h3><p>Tayyor sozlamalar yoki o'z ovozingiz. Taymer musiqani sekin pasaytirib, o'zi to'xtatadi.</p></li>
     </ol>
+  </section>
+
+  <!-- WHY: Navo next to the usual options -->
+  <section class="block" id="why" data-tone="pink">
+    <div class="block-head">
+      <span class="sticker">Nega Navo?</span>
+      <h2 class="big">Hammasi<br>bitta joyda.</h2>
+      <p>Boshqa ilovalarda alohida-alohida yoki pullik bo'lgan narsalar Navo'da birga — va bepul.</p>
+    </div>
+    <div class="cmp-wrap">
+      <table class="cmp">
+        <thead><tr><th></th><th class="nv"><img src="img/logo.svg" alt="">Navo</th><th>Oddiy pleyer</th><th>Striming ilova</th></tr></thead>
+        <tbody>
+          <tr><th>Bepul va reklamasiz</th><td class="nv y"></td><td class="y"></td><td><span>obuna yoki reklama</span></td></tr>
+          <tr><th>Internetsiz ishlaydi</th><td class="nv y"></td><td class="y"></td><td><span>obuna bilan</span></td></tr>
+          <tr><th>O'z fayllaringiz: FLAC, DSD, APE…</th><td class="nv y"></td><td><span>qisman</span></td><td class="n"></td></tr>
+          <tr><th>Bass bilan sinxron effektlar</th><td class="nv y"></td><td class="n"></td><td class="n"></td></tr>
+          <tr><th>Slowed + Reverb bir tugmada</th><td class="nv y"></td><td class="n"></td><td class="n"></td></tr>
+          <tr><th>Karaoke qo'shiq matni</th><td class="nv y"></td><td class="n"></td><td class="y"></td></tr>
+          <tr><th>Ro'yxatdan o'tishsiz</th><td class="nv y"></td><td class="y"></td><td class="n"></td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <!-- LOOK -->
@@ -190,8 +232,15 @@
       <span class="sticker">O'rnatish</span>
       <h2 class="big">Bir daqiqalik<br>ish.</h2>
     </div>
+    <div class="inst">
+      <div class="inst-tabs" role="tablist" aria-label="Platforma">
+        <button role="tab" id="t-win" data-p="Windows" aria-selected="true" aria-controls="p-win">Windows</button>
+        <button role="tab" id="t-and" data-p="Android" aria-selected="false" aria-controls="p-and" tabindex="-1">Android</button>
+        <button role="tab" id="t-lin" data-p="Linux" aria-selected="false" aria-controls="p-lin" tabindex="-1">Linux</button>
+        <i class="inst-pill" aria-hidden="true"></i>
+      </div>
     <div class="steps">
-      <div class="step-col">
+      <div class="step-col" role="tabpanel" id="p-win" aria-labelledby="t-win" data-p="Windows">
         <h3>Windows</h3>
         <ol>
           <li><b>Navo-Setup.exe</b> ni yuklab oling va ishga tushiring.</li>
@@ -199,7 +248,7 @@
           <li>Ish stolidagi <b>Navo</b> yorlig'ini oching va musiqangizni qo'shing.</li>
         </ol>
       </div>
-      <div class="step-col">
+      <div class="step-col" role="tabpanel" id="p-and" aria-labelledby="t-and" data-p="Android" hidden>
         <h3>Android</h3>
         <ol>
           <li><b>Navo.apk</b> ni telefoningizga yuklab oling.</li>
@@ -207,7 +256,7 @@
           <li>Play Protect so'rasa — <b>O'rnatish</b>. Tayyor!</li>
         </ol>
       </div>
-      <div class="step-col">
+      <div class="step-col" role="tabpanel" id="p-lin" aria-labelledby="t-lin" data-p="Linux" hidden>
         <h3>Linux</h3>
         <ol>
           <li><b>Navo.AppImage</b> ni yuklab oling.</li>
@@ -215,6 +264,7 @@
           <li>Ikki marta bosing. <b>Navo.deb</b> o'rnatilsa, menyuda ham chiqadi.</li>
         </ol>
       </div>
+    </div>
     </div>
   </section>
 

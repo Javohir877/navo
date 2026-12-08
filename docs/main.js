@@ -37,9 +37,45 @@
   /* ---------- latest version from GitHub (best effort) ---------- */
   fetch('https://api.github.com/repos/Javohir877/navo/releases/latest')
     .then(r => (r.ok ? r.json() : null))
-    .then(j => { if (j && j.tag_name) { const v = j.tag_name.replace(/^v/, ''); $$('.verTxt, #newsVer').forEach(el => { el.textContent = v; }); } })
+    .then(j => {
+      if (!j || !j.tag_name) return;
+      const v = j.tag_name.replace(/^v/, '');
+      $$('.verTxt, #newsVer').forEach(el => { el.textContent = v; });
+      // real sizes instead of the rough "~83 MB"
+      const size = {};
+      (j.assets || []).forEach(a => { size[a.name] = Math.max(1, Math.round(a.size / 1048576)) + ' MB'; });
+      $$('.dl').forEach(d => {
+        const sz = size[d.getAttribute('href').split('/').pop()], f = d.querySelector('.dl-f');
+        if (sz && f && f.firstChild && f.firstChild.nodeType === 3) f.firstChild.textContent = f.firstChild.textContent.replace(/~?\d+\s*MB/, sz);
+      });
+      const mainSz = size[MAIN[1]], sub = $('#mainDlSub');
+      if (mainSz && !/tez orada/.test(sub.textContent)) sub.textContent = sub.textContent.replace(/\d+\s*MB/, mainSz);
+      // first line of the release notes is the headline of what is new
+      const first = String(j.body || '').split('\n').map(l => l.replace(/^[-*•]\s*/, '').trim()).find(l => l.length > 12);
+      if (first) $('#newsTxt').textContent = first.length > 92 ? first.slice(0, 90).replace(/\s+\S*$/, '') + '…' : first;
+    })
     .catch(() => {});
   $('#yr').textContent = new Date().getFullYear();
+
+  /* ---------- install: one platform at a time, the visitor's own first ---------- */
+  const tabs = $$('.inst-tabs [role=tab]'), pill = $('.inst-pill');
+  const movePill = () => { const a = tabs.find(t => t.getAttribute('aria-selected') === 'true'); if (a && pill) { pill.style.width = a.offsetWidth + 'px'; pill.style.transform = `translateX(${a.offsetLeft}px)`; } };
+  const pickTab = (t, focus) => {
+    tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+    $$('.steps [role=tabpanel]').forEach(p => { p.hidden = p.dataset.p !== t.dataset.p; });
+    movePill(); if (focus) t.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => pickTab(t));
+    t.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); pickTab(tabs[(i + d + tabs.length) % tabs.length], true); }
+    });
+  });
+  const myTab = tabs.find(t => t.dataset.p === plat);
+  if (myTab) pickTab(myTab);
+  addEventListener('resize', movePill);
+  if (document.fonts) document.fonts.ready.then(movePill);
 
   /* ---------- menu ---------- */
   const menu = $('#menu'), mBtn = $('#menuBtn');
@@ -115,15 +151,19 @@
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
     }), { threshold: 0.14 });
-    $$('.block-head, .feats li, .shot, .dl, .step-col, .faq details').forEach(el => { el.classList.add('reveal'); io.observe(el); });
+    $$('.block-head, .feats li, .cmp-wrap, .shot, .dl, .inst, .faq details').forEach(el => { el.classList.add('reveal'); io.observe(el); });
     io.observe($('.final'));
     // stagger list items a little
-    $$('.feats li, .dl, .step-col').forEach((el, i) => { el.style.transitionDelay = `${(i % 4) * 60}ms`; });
+    $$('.feats li, .dl').forEach((el, i) => { el.style.transitionDelay = `${(i % 4) * 60}ms`; });
   } else $('.final').classList.add('in');
 
   /* ---------- "Zarbani eshiting": a small generated 808 loop, the whole page moves with it ---------- */
   const bars = $$('#railBars i');
-  const btn = $('#beatBtn');
+  const btn = $('#beatBtn'), hp = $('.hp'), hpSub = $('#hpSub'), hpLbl = $('#hpLbl'), hpProg = $('#hpProg'), hpCur = $('#hpCur');
+  const hpViz = $('#hpViz');
+  hpViz.innerHTML = '<i></i>'.repeat(26);
+  const hpBars = [...hpViz.children];
+  let pos = 0, lastNow = 0;
   let ac = null, master = null, an = null, freq = null, playing = false, nextT = 0, step = 0, timer = 0;
   const kicks = [];
   const BPM = 140, S16 = 60 / BPM / 4;
@@ -186,16 +226,16 @@
     }
     ac.resume();
     master.gain.cancelScheduledValues(ac.currentTime);
-    master.gain.setTargetAtTime(0.3, ac.currentTime, 0.4);   // gentle: starts quiet and fades in
+    master.gain.setTargetAtTime(0.22, ac.currentTime, 0.5);   // gentle: starts quiet and fades in
     nextT = ac.currentTime + 0.06; step = 0; kicks.length = 0;
-    playing = true; btn.setAttribute('aria-pressed', 'true');
-    btn.querySelector('b').textContent = "To'xtatish";
+    playing = true; btn.setAttribute('aria-pressed', 'true'); btn.setAttribute('aria-label', "To'xtatish");
+    hp.classList.add('on'); hpSub.textContent = 'Navo · sahifa bit bilan sakraydi'; hpLbl.textContent = 'Hozir ijro etilmoqda';
     timer = setInterval(schedule, 25); schedule();
   }
   function stopBeat() {
     playing = false; clearInterval(timer);
-    btn.setAttribute('aria-pressed', 'false');
-    btn.querySelector('b').textContent = 'Zarbani eshiting';
+    btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', 'Zarbani eshiting');
+    hp.classList.remove('on'); hpSub.textContent = 'Pauza — davom etish uchun bosing'; hpLbl.textContent = 'Demo bit · 140 BPM';
     if (ac) master.gain.setTargetAtTime(0, ac.currentTime, 0.06);
   }
   btn.addEventListener('click', () => (playing ? stopBeat() : startBeat()));
@@ -211,9 +251,15 @@
       for (const kt of kicks) if (kt <= t) k = Math.max(k, Math.exp(-(t - kt) * 7));
       an.getByteFrequencyData(freq);
       bars.forEach((b, i) => { const v = freq[2 + i * 5] / 255; b.style.setProperty('--h', v.toFixed(2)); });
+      hpBars.forEach((b, i) => { const v = freq[1 + Math.floor(Math.pow(i / hpBars.length, 1.5) * 44)] / 255; b.style.setProperty('--h', Math.min(1, Math.pow(v, 1.4) * (1 + i / hpBars.length)).toFixed(2)); });
+      pos = (pos + Math.min(0.1, (now - lastNow) / 1000)) % TRACK;
+      hpProg.style.width = (pos / TRACK * 100).toFixed(2) + '%';
+      const sec = Math.floor(pos); hpCur.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     } else if (!REDUCED) {
       bars.forEach((b, i) => b.style.setProperty('--h', (0.18 + 0.12 * Math.sin(now / 520 + i * 0.9)).toFixed(2)));
+      hpBars.forEach((b, i) => b.style.setProperty('--h', (0.12 + 0.1 * Math.sin(now / 640 + i * 0.55)).toFixed(2)));
     }
+    lastNow = now;
     if (REDUCED) k = 0;
     if (Math.abs(k - lastK) > 0.004) { root.style.setProperty('--kick', k.toFixed(3)); lastK = k; }
     requestAnimationFrame(frame);
