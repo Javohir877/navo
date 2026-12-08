@@ -201,7 +201,7 @@ async function parseTrack(file) {
     return {
       ...base,
       title: c.title || base.title,
-      artist: c.artist || (c.artists && c.artists.join(', ')) || c.albumartist || '',
+      artist: c.artist || (c.artists && [...new Set(c.artists.map(x => String(x).trim()))].join(', ')) || c.albumartist || '',
       album: c.album || '',
       albumArtist: c.albumartist || '',
       year: c.year || null,

@@ -145,13 +145,14 @@
       </div>
       <div id="trackList" class="track-list"></div>
       <div id="empty" class="empty hidden">
-        <div class="empty-orb"><img src="img/logo.svg" alt=""></div>
+        <div class="empty-orb" id="emptyOrb"><img src="img/logo.svg" alt=""></div>
         <h2 id="emptyTitle">Kutubxona bo'sh</h2>
         <p id="emptyText">Musiqa fayllarini qo'shing — barcha formatlar qo'llab-quvvatlanadi.</p>
         <div class="empty-actions" id="emptyActions">
           <button class="btn btn-primary" data-act="add-files"><svg class="i"><use href="#i-plus"/></svg>Fayl qo'shish</button>
           <button class="btn btn-ghost" data-act="add-folder"><svg class="i"><use href="#i-folder"/></svg><span class="desktop-only">Papka qo'shish</span><span class="mobile-only">Papka ulash</span></button>
         </div>
+        <div class="empty-actions hidden" id="emptyAlt"></div>
       </div>
     </section>
 
@@ -291,6 +292,10 @@
       <h3 class="cur-title">Hech narsa ijro etilmayapti</h3>
       <p class="cur-artist">Qo'shiq tanlang</p>
       <span class="cur-info np-info"></span>
+    </div>
+    <div class="np-idle">
+      <button class="btn-primary np-idle-go" data-act="np-shuffle"><svg class="i"><use href="#i-shuffle"/></svg>Tasodifiy ijro</button>
+      <button class="btn-ghost np-idle-go" data-view-go="library"><svg class="i"><use href="#i-library"/></svg>Kutubxonani ochish</button>
     </div>
     <canvas class="viz" id="npViz"></canvas>
     <div class="np-about" id="npAbout"></div>
