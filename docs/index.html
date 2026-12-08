@@ -2,245 +2,250 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Navo — premium musiqa pleyeri</title>
-<meta name="description" content="Navo — barcha formatlarni o'ynaydigan, bass bilan sinxron effektli, bepul musiqa pleyeri. Windows va Android uchun yuklab oling.">
-<meta name="theme-color" content="#07070d">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Navo — musiqangizni his qiling</title>
+<meta name="description" content="Navo — barcha formatlarni o'ynaydigan, bass bilan sinxron effektli, bepul musiqa pleyeri. Windows, Linux va Android uchun yuklab oling.">
+<meta name="theme-color" content="#ff2e6e">
 <meta property="og:title" content="Navo — musiqangizni his qiling">
-<meta property="og:description" content="Barcha formatlar, bass bilan sinxron effektlar, Slowed + Reverb, qo'shiq matni. Windows va Android uchun bepul.">
+<meta property="og:description" content="Barcha formatlar, bass bilan sinxron effektlar, Slowed + Reverb, qo'shiq matni. Windows, Linux va Android uchun bepul.">
 <meta property="og:image" content="img/player.jpg">
 <link rel="icon" href="img/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<!-- the stage: one colour field that changes with every section, Navo's own wave and rings drifting over it -->
+<div class="stage" aria-hidden="true">
+  <svg class="shape s-wave" viewBox="0 0 600 600"><path d="M120 470V150c120 0 110 165 200 165s85 155 190 155V150"/></svg>
+  <svg class="shape s-ring" viewBox="0 0 600 600"><path d="M210 110a260 260 0 0 1 0 380"/></svg>
+  <svg class="shape s-ring2" viewBox="0 0 600 600"><path d="M180 60a330 330 0 0 1 0 480"/></svg>
+  <div class="shape s-orb"></div>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+</div>
 
-<header class="nav">
-  <a class="brand" href="#top"><img src="img/logo.svg" alt=""><span>Navo</span></a>
-  <nav>
-    <a href="#features">Imkoniyatlar</a>
-    <a href="#download">Yuklab olish</a>
-    <a href="#install">O'rnatish</a>
-    <a href="#faq">Savollar</a>
-  </nav>
-  <a class="btn btn-small" href="#download">Yuklab olish</a>
+<!-- left rail: the page is a track — the timecode is how far you have listened -->
+<aside class="rail" aria-hidden="true">
+  <div class="tc"><span>TC</span><b id="tc">00:00:00</b></div>
+  <div class="bars" id="railBars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="rail-badge">NAVO</div>
+</aside>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="Navo — bosh sahifa">
+    <img src="img/logo.svg" alt="">
+    <span>Navo</span>
+  </a>
+  <div class="news">
+    <a class="news-card" href="#download">
+      <span class="nc-art nc-a"><svg viewBox="0 0 24 24"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg></span>
+      <span class="nc-t"><b>Navo <span id="newsVer">1.3.3</span> <em>Yangi!</em></b><small>Ko'chirilgan qo'shiqlar takrorlanmaydi, kutubxona o'zi tozalanadi.</small></span>
+    </a>
+    <a class="news-card" href="#features">
+      <span class="nc-art nc-b"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
+      <span class="nc-t"><b>Slowed + Reverb</b><small>Istalgan qo'shiqni bir tugma bilan sekin va aks-sadoli qiling.</small></span>
+    </a>
+  </div>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu">
+    <span class="mb-ic"><i></i><i></i></span><span>Menyu</span>
+  </button>
 </header>
 
-<main id="top">
-  <!-- HERO -->
-  <section class="hero">
-    <div class="hero-text">
-      <span class="pill"><i></i>v1.3.3 · Windows, Linux va Android uchun bepul</span>
-      <h1>Musiqangizni<br><span class="grad">his qiling.</span></h1>
-      <p class="lead">Navo — barcha formatlarni o'ynaydigan, har bir bass zarbasi bilan birga "nafas oladigan" premium musiqa pleyeri. Reklama yo'q, ro'yxatdan o'tish yo'q.</p>
-      <div class="cta">
-        <a class="btn btn-primary" id="mainDl" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-Setup.exe">
-          <svg viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
-          <span><b id="mainDlLabel">Windows uchun yuklab olish</b><small id="mainDlSub">Windows 10 / 11 · 83 MB</small></span>
-        </a>
-        <a class="btn btn-ghost" id="altDl" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.apk">
-          <svg viewBox="0 0 24 24"><path d="M17.6 9.5 19.3 6.6a.5.5 0 0 0-.9-.5l-1.7 3A9.7 9.7 0 0 0 12 8a9.7 9.7 0 0 0-4.7 1.1l-1.7-3a.5.5 0 0 0-.9.5l1.7 2.9A8.9 8.9 0 0 0 2 16.5h20a8.9 8.9 0 0 0-4.4-7zM7.5 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
-          <span><b id="altDlLabel">Android</b><small id="altDlSub">Android 6+ · 3 MB</small></span>
-        </a>
-        <a class="btn btn-ghost" id="linDl" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.AppImage">
-          <svg viewBox="0 0 24 24"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.5 0 1.5.3 2.5-.7 4-1.3 1.9-3.2 4.3-3.2 6.8 0 .6.1 1.1.3 1.5-.8.3-1.5.9-1.5 1.7 0 1.2 1.6 1.5 3.2 1.5 1.1 0 2-.4 2.6-.9.9.4 1.9.6 2.9.6s2-.2 2.9-.6c.6.5 1.5.9 2.6.9 1.6 0 3.2-.3 3.2-1.5 0-.8-.7-1.4-1.5-1.7.2-.4.3-.9.3-1.5 0-2.5-1.9-4.9-3.2-6.8-1-1.5-.7-2.5-.7-4C15.6 3.9 14.2 2 12 2zm-1.5 4.2a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zm3 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zM12 9c.8 0 1.6.4 1.6.8S12.8 11 12 11s-1.6-.8-1.6-1.2S11.2 9 12 9z"/></svg>
-          <span><b id="linDlLabel">Linux</b><small id="linDlSub">AppImage · 78 MB</small></span>
-        </a>
-      </div>
-      <ul class="trust">
-        <li>Ochiq kodli</li><li>Internetsiz ishlaydi</li><li>Reklamasiz</li>
-      </ul>
+<nav class="menu" id="menu" aria-hidden="true">
+  <div class="menu-panel">
+    <button class="menu-close" id="menuClose"><span class="mc-ic">×</span>Yopish</button>
+    <span class="sticker">Qayerga?</span>
+    <ul class="menu-links">
+      <li><a href="#top">Boshlash</a></li>
+      <li><a href="#features">Imkoniyatlar</a></li>
+      <li><a href="#look">Ko'rinish</a></li>
+      <li><a href="#download">Yuklab olish</a></li>
+      <li><a href="#install">O'rnatish</a></li>
+      <li><a href="#faq">Savollar</a></li>
+    </ul>
+    <div class="menu-foot">
+      <span class="sticker sm">Ochiq kod</span>
+      <a href="https://github.com/Javohir877/navo" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Javohir877/navo/releases" target="_blank" rel="noopener">Barcha versiyalar</a>
+      <span class="menu-ver">VER. <b class="verTxt">1.3.3</b></span>
     </div>
+  </div>
+</nav>
 
-    <div class="hero-shot">
-      <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
-      <figure class="laptop"><img src="img/library.jpg" alt="Navo kutubxonasi — Windows" width="1800" height="1125"></figure>
-      <figure class="phone"><img src="img/mobile-player.jpg" alt="Navo pleyeri — Android" width="525" height="1125"></figure>
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero" data-tone="pink">
+    <div class="hero-body">
+      <span class="sticker">v<span class="verTxt">1.3.3</span> · Bepul</span>
+      <h1 class="mega">
+        <span class="ln"><span>Musiqangizni</span></span>
+        <span class="ln"><span><em class="hand">his qiling.<svg viewBox="0 0 420 34" preserveAspectRatio="none"><path d="M4 24C70 10 150 8 230 14s140 10 186-4"/></svg></em></span></span>
+      </h1>
     </div>
+    <div class="hero-side">
+      <p class="lead">Har bir bass zarbasi bilan birga nafas oladigan musiqa pleyeri. Reklamasiz, ro'yxatdan o'tmasdan, internetsiz.</p>
+      <div class="cta">
+        <a class="btn btn-solid" id="mainDl" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-Setup.exe">
+          <span class="b-ic" id="mainIc"></span>
+          <span class="b-t"><b id="mainDlLabel">Windows uchun yuklab olish</b><small id="mainDlSub">Windows 10 / 11 · 83 MB</small></span>
+        </a>
+        <button class="btn btn-play" id="beatBtn" aria-pressed="false">
+          <span class="pl-ic"><svg viewBox="0 0 24 24"><path class="p-play" d="M8 5v14l11-7z"/><path class="p-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></span>
+          <span class="b-t"><b>Zarbani eshiting</b><small>sahifa bit bilan sakraydi</small></span>
+        </button>
+      </div>
+      <a class="other" href="#download">Boshqa qurilma — Android, Linux, portativ ↓</a>
+    </div>
+    <a class="mail" href="https://github.com/Javohir877/navo" target="_blank" rel="noopener">github.com/Javohir877/navo</a>
   </section>
 
   <!-- FORMATS -->
-  <section class="formats" aria-label="Qo'llab-quvvatlanadigan formatlar">
-    <div class="marquee"><div class="track" id="fmtTrack"></div></div>
+  <section class="formats" aria-label="Qo'llab-quvvatlanadigan formatlar" data-tone="violet">
+    <div class="marquee"><div class="mq-track" id="fmtTrack"></div></div>
   </section>
 
   <!-- FEATURES -->
-  <section class="section" id="features">
-    <div class="head">
-      <span class="kicker">Imkoniyatlar</span>
-      <h2>Oddiy pleyer emas.</h2>
+  <section class="block" id="features" data-tone="violet">
+    <div class="block-head">
+      <span class="sticker">Imkoniyatlar</span>
+      <h2 class="big">Oddiy pleyer<br>emas.</h2>
       <p>Musiqa tinglashni tajribaga aylantiradigan hamma narsa — bitta yengil ilovada.</p>
     </div>
-    <div class="grid">
-      <article class="card c-wide">
-        <div class="ico"></div>
-        <h3>Bass bilan sinxron effektlar</h3>
-        <p>Navo qo'shiqni oldindan tahlil qiladi va har bir 808 zarbasini millisekundigacha topadi. Drop kelganda — to'lqinlar muqova ortidan otilib chiqadi, ekran chaqnaydi. Sokin qismlarda esa jim turadi.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Uslubni o'zi taniydi</h3>
-        <p>Phonk, rep, elektron yoki sokin musiqa — har biriga o'z effekti. Tempi va bassiga qarab avtomatik.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Slowed + Reverb, 8D</h3>
-        <p>Istalgan qo'shiqni bir tugma bilan sekinlashtiring, aks-sado qo'shing yoki ovozni boshingiz atrofida aylantiring.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Qo'shiq matni</h3>
-        <p>Karaoke uslubida — matn qo'shiq bilan birga yuradi. Slowed versiyalarda ham vaqt avtomatik moslashadi.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Barcha formatlar</h3>
-        <p>MP3, FLAC, WAV, M4A, OGG, OPUS — hamda Windows'da WMA, APE, AIFF, ALAC va DSD ham.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Muqovalar o'zi topiladi</h3>
-        <p>Rasmi yo'q qo'shiqlarga muqova internetdan avtomatik qo'yiladi. Xohlasangiz o'zingiz rasm va nom bering.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Top va statistika</h3>
-        <p>Eng ko'p tinglaganlaringiz, jami tinglash vaqti va sevimli ijrochingiz — hammasi bir joyda.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>10 polosali ekvalayzer</h3>
-        <p>Bass, Pop, Rok, Jazz va boshqa tayyor sozlamalar yoki o'zingizning ovozingiz.</p>
-      </article>
-      <article class="card">
-        <div class="ico"></div>
-        <h3>Uyqu taymeri</h3>
-        <p>Musiqa sekin pasayib, o'zi to'xtaydi. 15 daqiqadan 1.5 soatgacha yoki qo'shiq oxirida.</p>
-      </article>
-    </div>
+    <ol class="feats" id="feats">
+      <li><span class="f-no">01</span><h3>Bass bilan sinxron effektlar</h3><p>Navo qo'shiqni oldindan tahlil qiladi va har bir 808 zarbasini millisekundigacha topadi. Drop kelganda to'lqinlar muqova ortidan otilib chiqadi, sokin qismlarda jim turadi.</p></li>
+      <li><span class="f-no">02</span><h3>Slowed, Reverb, 8D, Hardstyle</h3><p>Super Slowed, Ultra Slowed, Concert Hall, 8D va boshqa uslublar — bir tugma bilan. Telefonda ekran o'chiq bo'lsa ham qotmaydi.</p></li>
+      <li><span class="f-no">03</span><h3>Karaoke qo'shiq matni</h3><p>Matn qo'shiq bilan birga yuradi. Sekinlashtirilgan versiyalarda ham vaqt o'zi moslashadi.</p></li>
+      <li><span class="f-no">04</span><h3>Hamma formatlar</h3><p>MP3, FLAC, WAV, M4A, OGG, OPUS — Windows'da WMA, APE, AIFF, ALAC va DSD ham.</p></li>
+      <li><span class="f-no">05</span><h3>Ovoz balandligini tenglash</h3><p>Baland va past yozilgan qo'shiqlar bir xil eshitiladi — har safar ovozni burab o'tirmaysiz.</p></li>
+      <li><span class="f-no">06</span><h3>Muqova va nomlar o'zi</h3><p>Rasmi yo'q qo'shiqlarga muqova internetdan topiladi. Xohlasangiz o'zingiz rasm va nom bering.</p></li>
+      <li><span class="f-no">07</span><h3>Papkani kuzatish</h3><p>Papkaga tashlangan qo'shiq o'zi qo'shiladi, o'chirilgani o'zi yo'qoladi. Ko'chirsangiz — yoqtirish va tinglashlar saqlanadi.</p></li>
+      <li><span class="f-no">08</span><h3>Statistika va tarix</h3><p>Eng ko'p tinglaganlaringiz, jami vaqt, sevimli ijrochi va yaqinda nima eshitganingiz.</p></li>
+      <li><span class="f-no">09</span><h3>10 polosali ekvalayzer va uyqu taymeri</h3><p>Tayyor sozlamalar yoki o'z ovozingiz. Taymer musiqani sekin pasaytirib, o'zi to'xtatadi.</p></li>
+    </ol>
   </section>
 
-  <!-- SHOWCASE -->
-  <section class="section showcase">
-    <div class="show-text">
-      <span class="kicker">To'liq ekran rejimi</span>
-      <h2>Har zarba — <span class="grad">BAMM.</span></h2>
-      <p>Muqova bass bilan sakraydi, orqasidan yorug' to'lqinlar tarqaladi, nurlar aylanadi. Hammasi videokartada ishlaydi — monitoringiz 60, 144 yoki 240 Hz bo'lsa ham silliq.</p>
-      <ul class="ticks">
-        <li>Drop'larni o'zi topadi</li>
-        <li>Monitoringiz chastotasida ishlaydi</li>
-        <li>Sust kompyuter uchun "yengil rejim"</li>
-      </ul>
+  <!-- LOOK -->
+  <section class="block look" id="look" data-tone="night">
+    <div class="block-head">
+      <span class="sticker">Ko'rinish</span>
+      <h2 class="big">Har zarba —<br><span class="hl">BAMM.</span></h2>
+      <p>Muqova bass bilan sakraydi, orqasidan yorug' to'lqinlar tarqaladi. Monitoringiz 60, 144 yoki 240 Hz bo'lsa ham silliq.</p>
     </div>
-    <figure class="show-img"><img src="img/player.jpg" alt="Navo to'liq ekran pleyeri" loading="lazy" width="1800" height="1125"></figure>
-  </section>
-
-  <section class="section duo">
-    <figure><img src="img/settings.jpg" alt="Sozlamalar va audio effektlar" loading="lazy" width="1800" height="1125"><figcaption>Ekvalayzer, audio effektlar va effekt uslubi</figcaption></figure>
-    <figure class="tall"><img src="img/mobile.jpg" alt="Navo Android" loading="lazy" width="525" height="1125"><figcaption>Android'da ham xuddi shunday</figcaption></figure>
+    <div class="shots">
+      <figure class="shot s-main"><img src="img/player.jpg" alt="Navo to'liq ekran pleyeri" loading="lazy" width="1800" height="1125"></figure>
+      <figure class="shot s-lib"><img src="img/library.jpg" alt="Navo kutubxonasi" loading="lazy" width="1800" height="1125"><figcaption>Kutubxona</figcaption></figure>
+      <figure class="shot s-set"><img src="img/settings.jpg" alt="Sozlamalar va effektlar" loading="lazy" width="1800" height="1125"><figcaption>Effektlar va ekvalayzer</figcaption></figure>
+      <figure class="shot s-ph1"><img src="img/mobile-player.jpg" alt="Navo Android pleyeri" loading="lazy" width="525" height="1125"></figure>
+      <figure class="shot s-ph2"><img src="img/mobile.jpg" alt="Navo Android kutubxonasi" loading="lazy" width="525" height="1125"></figure>
+    </div>
   </section>
 
   <!-- DOWNLOAD -->
-  <section class="section" id="download">
-    <div class="head">
-      <span class="kicker">Yuklab olish</span>
-      <h2>Bepul. Hozirning o'zida.</h2>
-      <p>Versiya <b id="ver">1.3.3</b> · <a href="https://github.com/Javohir877/navo/releases" target="_blank" rel="noopener">barcha versiyalar</a></p>
+  <section class="block" id="download" data-tone="orange">
+    <div class="block-head">
+      <span class="sticker">Yuklab olish</span>
+      <h2 class="big">Bepul.<br>Hozirning o'zida.</h2>
+      <p>Versiya <b class="verTxt" id="ver">1.3.3</b> · <a href="https://github.com/Javohir877/navo/releases" target="_blank" rel="noopener">barcha versiyalar</a></p>
     </div>
     <div class="dl-grid">
-      <article class="dl rec">
-        <span class="tag">Tavsiya etiladi</span>
-        <div class="dl-ico win"><svg viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg></div>
-        <h3>Windows</h3>
-        <p>O'rnatuvchi · ish stoli yorlig'i va musiqa fayllarini to'g'ridan-to'g'ri Navo'da ochish ("Open with").</p>
-        <a class="btn btn-primary wide" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-Setup.exe">Yuklab olish · .exe</a>
-        <small>Windows 10 / 11 (64-bit) · ~83 MB</small>
-      </article>
-      <article class="dl">
-        <div class="dl-ico win2"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H4zM2 18h20v2H2z"/></svg></div>
-        <h3>Windows portativ</h3>
-        <p>O'rnatishsiz — fleshkadan yoki istalgan papkadan ishga tushadi.</p>
-        <a class="btn btn-ghost wide" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-portable.exe">Yuklab olish · .exe</a>
-        <small>Windows 10 / 11 (64-bit) · ~77 MB</small>
-      </article>
-      <article class="dl">
-        <div class="dl-ico lin"><svg viewBox="0 0 24 24"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.5 0 1.5.3 2.5-.7 4-1.3 1.9-3.2 4.3-3.2 6.8 0 .6.1 1.1.3 1.5-.8.3-1.5.9-1.5 1.7 0 1.2 1.6 1.5 3.2 1.5 1.1 0 2-.4 2.6-.9.9.4 1.9.6 2.9.6s2-.2 2.9-.6c.6.5 1.5.9 2.6.9 1.6 0 3.2-.3 3.2-1.5 0-.8-.7-1.4-1.5-1.7.2-.4.3-.9.3-1.5 0-2.5-1.9-4.9-3.2-6.8-1-1.5-.7-2.5-.7-4C15.6 3.9 14.2 2 12 2zm-1.5 4.2a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zm3 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zM12 9c.8 0 1.6.4 1.6.8S12.8 11 12 11s-1.6-.8-1.6-1.2S11.2 9 12 9z"/></svg></div>
-        <h3>Linux</h3>
-        <p>AppImage — istalgan distributivda ishlaydi. Ubuntu/Debian uchun .deb paket ham bor.</p>
-        <a class="btn btn-ghost wide" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.AppImage">Yuklab olish · AppImage</a>
-        <a class="sublink" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.deb">yoki .deb (Ubuntu / Debian)</a>
-        <small>64-bit · ~78 MB</small>
-      </article>
-      <article class="dl">
-        <div class="dl-ico and"><svg viewBox="0 0 24 24"><path d="M17.6 9.5 19.3 6.6a.5.5 0 0 0-.9-.5l-1.7 3A9.7 9.7 0 0 0 12 8a9.7 9.7 0 0 0-4.7 1.1l-1.7-3a.5.5 0 0 0-.9.5l1.7 2.9A8.9 8.9 0 0 0 2 16.5h20a8.9 8.9 0 0 0-4.4-7zM7.5 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg></div>
-        <h3>Android</h3>
-        <p>Telefon uchun APK · fonda ijro, bildirishnomada boshqaruv tugmalari.</p>
-        <a class="btn btn-ghost wide" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.apk">Yuklab olish · .apk</a>
-        <small>Android 6.0+ · ~3 MB</small>
-      </article>
+      <a class="dl" data-plat="Windows" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-Setup.exe">
+        <span class="dl-tag">Tavsiya</span>
+        <span class="dl-ic" data-ic="win"></span>
+        <b>Windows</b>
+        <span class="dl-d">O'rnatuvchi · musiqa fayllarini to'g'ridan-to'g'ri Navo'da ochish</span>
+        <span class="dl-f">.exe · ~83 MB<i>↓</i></span>
+      </a>
+      <a class="dl" data-plat="Android" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.apk">
+        <span class="dl-tag">Tavsiya</span>
+        <span class="dl-ic" data-ic="and"></span>
+        <b>Android</b>
+        <span class="dl-d">Fonda ijro, bildirishnomada boshqaruv, papkani kuzatish</span>
+        <span class="dl-f">.apk · Android 6+ · ~3 MB<i>↓</i></span>
+      </a>
+      <a class="dl" data-plat="Linux" href="https://github.com/Javohir877/navo/releases/latest/download/Navo.AppImage">
+        <span class="dl-tag">Tavsiya</span>
+        <span class="dl-ic" data-ic="lin"></span>
+        <b>Linux</b>
+        <span class="dl-d">AppImage — istalgan distributivda ishlaydi</span>
+        <span class="dl-f">AppImage · ~78 MB<i>↓</i></span>
+      </a>
+      <a class="dl" data-plat="Portable" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-portable.exe">
+        <span class="dl-tag">Tavsiya</span>
+        <span class="dl-ic" data-ic="usb"></span>
+        <b>Portativ</b>
+        <span class="dl-d">O'rnatishsiz — fleshkadan yoki istalgan papkadan</span>
+        <span class="dl-f">.exe · ~77 MB<i>↓</i></span>
+      </a>
     </div>
+    <p class="dl-more">Ubuntu / Debian uchun <a href="https://github.com/Javohir877/navo/releases/latest/download/Navo.deb">.deb paket</a> ham bor.</p>
   </section>
 
   <!-- INSTALL -->
-  <section class="section" id="install">
-    <div class="head">
-      <span class="kicker">O'rnatish</span>
-      <h2>Bir daqiqalik ish.</h2>
+  <section class="block" id="install" data-tone="night">
+    <div class="block-head">
+      <span class="sticker">O'rnatish</span>
+      <h2 class="big">Bir daqiqalik<br>ish.</h2>
     </div>
     <div class="steps">
       <div class="step-col">
         <h3>Windows</h3>
         <ol>
-          <li><b>Navo-Setup.exe</b> faylini yuklab oling va ishga tushiring.</li>
-          <li>Agar "Windows protected your PC" oynasi chiqsa — <b>More info</b> → <b>Run anyway</b> ni bosing. Bu ilova hali raqamli sertifikat bilan imzolanmagani uchun chiqadi.</li>
-          <li>O'rnatish tugagach, ish stolidagi <b>Navo</b> yorlig'ini oching va musiqangizni qo'shing.</li>
-        </ol>
-      </div>
-      <div class="step-col">
-        <h3>Linux</h3>
-        <ol>
-          <li><b>Navo.AppImage</b> faylini yuklab oling.</li>
-          <li>Faylga ishga tushirish huquqini bering: xususiyatlar → <b>"Allow executing"</b> yoki terminalda <code>chmod +x Navo.AppImage</code>.</li>
-          <li>Ikki marta bosing — Navo ochiladi. Ubuntu/Debian'da <b>Navo.deb</b> ni o'rnatsangiz, menyuda ham paydo bo'ladi.</li>
+          <li><b>Navo-Setup.exe</b> ni yuklab oling va ishga tushiring.</li>
+          <li>"Windows protected your PC" chiqsa — <b>More info</b> → <b>Run anyway</b>. Ilova hali sertifikat bilan imzolanmagani uchun chiqadi.</li>
+          <li>Ish stolidagi <b>Navo</b> yorlig'ini oching va musiqangizni qo'shing.</li>
         </ol>
       </div>
       <div class="step-col">
         <h3>Android</h3>
         <ol>
-          <li><b>Navo.apk</b> faylini telefoningizga yuklab oling.</li>
-          <li>Faylni oching. So'ralsa, brauzer yoki fayl menejeriga <b>"Noma'lum ilovalarni o'rnatish"</b> ga ruxsat bering.</li>
-          <li>Play Protect tekshiruv taklif qilsa — <b>O'rnatish</b> ni tanlang. Tayyor!</li>
+          <li><b>Navo.apk</b> ni telefoningizga yuklab oling.</li>
+          <li>Faylni oching. So'ralsa, <b>"Noma'lum ilovalarni o'rnatish"</b> ga ruxsat bering.</li>
+          <li>Play Protect so'rasa — <b>O'rnatish</b>. Tayyor!</li>
+        </ol>
+      </div>
+      <div class="step-col">
+        <h3>Linux</h3>
+        <ol>
+          <li><b>Navo.AppImage</b> ni yuklab oling.</li>
+          <li>Ishga tushirish huquqini bering: <code>chmod +x Navo.AppImage</code>.</li>
+          <li>Ikki marta bosing. <b>Navo.deb</b> o'rnatilsa, menyuda ham chiqadi.</li>
         </ol>
       </div>
     </div>
   </section>
 
   <!-- FAQ -->
-  <section class="section" id="faq">
-    <div class="head"><span class="kicker">Savollar</span><h2>Ko'p so'raladigan savollar</h2></div>
+  <section class="block" id="faq" data-tone="violet">
+    <div class="block-head">
+      <span class="sticker">Savollar</span>
+      <h2 class="big">Ko'p<br>so'raladi.</h2>
+    </div>
     <div class="faq">
       <details open><summary>Navo bepulmi?</summary><p>Ha, butunlay bepul. Reklama yo'q, obuna yo'q, ro'yxatdan o'tish ham shart emas.</p></details>
-      <details><summary>Internet kerakmi?</summary><p>Yo'q. Musiqangiz kompyuter yoki telefoningizdan ijro etiladi. Internet faqat muqova va qo'shiq matnini topish uchun ishlatiladi — buni sozlamalarda o'chirib qo'yish mumkin.</p></details>
+      <details><summary>Internet kerakmi?</summary><p>Yo'q. Musiqa kompyuter yoki telefoningizdan ijro etiladi. Internet faqat muqova va qo'shiq matnini topish uchun — buni sozlamalarda o'chirish mumkin.</p></details>
       <details><summary>Qaysi formatlarni o'ynaydi?</summary><p>Windows'da: MP3, FLAC, WAV, M4A/AAC, OGG, OPUS, WMA, APE, WavPack, AIFF, ALAC, DSD (DSF/DFF), AC3 va boshqalar. Android'da: MP3, FLAC, WAV, M4A/AAC, OGG va OPUS.</p></details>
       <details><summary>Nega Windows "noma'lum noshir" deydi?</summary><p>Raqamli imzo sertifikati pullik bo'lgani uchun ilova hozircha imzolanmagan. Kod to'liq ochiq — uni GitHub'da ko'rishingiz mumkin.</p></details>
-      <details><summary>Kompyuterim kuchsiz, qotmaydimi?</summary><p>Barcha effektlar videokartada ishlaydi. Juda sust qurilmalarda Navo o'zi "yengil rejim"ga o'tadi, xohlasangiz sozlamalardan effektlarni o'chirishingiz mumkin.</p></details>
+      <details><summary>Kompyuterim kuchsiz, qotmaydimi?</summary><p>Effektlar videokartada ishlaydi. Juda sust qurilmalarda Navo o'zi "yengil rejim"ga o'tadi, xohlasangiz effektlarni o'chirib qo'yasiz.</p></details>
+      <details><summary>Telefonda ekran o'chsa musiqa to'xtamaydimi?</summary><p>Yo'q — Navo fonda ijro etadi, effektlar ham qotmaydi. Ba'zi telefonlarda batareya tejashdan chiqarish kerak bo'ladi; Navo buni o'zi bir marta so'raydi.</p></details>
     </div>
   </section>
 
-  <section class="final">
-    <img src="img/logo.svg" alt="">
-    <h2>Navo bilan tinglang.</h2>
-    <a class="btn btn-primary" href="#download">Yuklab olish</a>
+  <!-- FINAL -->
+  <section class="final" data-tone="pink">
+    <span class="sticker">Tayyormisiz?</span>
+    <h2 class="mega small"><span class="ln"><span>Navo bilan</span></span><span class="ln"><span><em class="hand">tinglang.<svg viewBox="0 0 420 34" preserveAspectRatio="none"><path d="M4 24C70 10 150 8 230 14s140 10 186-4"/></svg></em></span></span></h2>
+    <a class="btn btn-solid" href="#download"><span class="b-t"><b>Yuklab olish</b><small>Windows · Android · Linux</small></span></a>
   </section>
 </main>
 
-<footer>
+<footer class="foot">
   <span>© <span id="yr">2026</span> Navo</span>
-  <a href="https://github.com/Javohir877/navo" target="_blank" rel="noopener">GitHub</a>
+  <span class="foot-mid">Musiqangizni his qiling.</span>
+  <a href="https://github.com/Javohir877/navo" target="_blank" rel="noopener">GitHub ↗</a>
 </footer>
 
 <script src="main.js"></script>
