@@ -99,23 +99,14 @@
     </div>
     <nav class="nav">
       <button class="nav-item active" data-view="home"><svg class="i"><use href="#i-home"/></svg><span>Bosh sahifa</span></button>
-      <button class="nav-item" data-view="library"><svg class="i"><use href="#i-note"/></svg><span>Barcha qo'shiqlar</span><em id="cntLibrary"></em></button>
-      <button class="nav-item" data-view="top"><svg class="i"><use href="#i-flame"/></svg><span>Top</span></button>
-      <button class="nav-item hidden" data-view="favorites"><svg class="i"><use href="#i-heart"/></svg><span>Sevimlilar</span><em id="cntFav"></em></button>
-      <button class="nav-item" data-view="queue"><svg class="i"><use href="#i-queue"/></svg><span>Navbat</span></button>
-      <button class="nav-item" data-view="stats"><svg class="i"><use href="#i-chart"/></svg><span>Statistika</span></button>
-      <button class="nav-item" data-view="history"><svg class="i"><use href="#i-clock"/></svg><span>Tarix</span></button>
+      <button class="nav-item" data-view="library"><svg class="i"><use href="#i-note"/></svg><span>Kutubxona</span><em id="cntLibrary"></em></button>
+      <button class="nav-item" data-view="you"><svg class="i"><use href="#i-user"/></svg><span>Siz</span></button>
       <button class="nav-item" data-view="eq"><svg class="i"><use href="#i-gear"/></svg><span>Sozlamalar</span></button>
     </nav>
     <div class="lib-side">
       <div class="lib-side-head"><span><svg class="i"><use href="#i-library"/></svg>Kutubxonangiz</span><button class="pl-new" data-act="side-add" title="Yaratish yoki qo'shish"><svg class="i"><use href="#i-plus"/></svg></button></div>
       <div class="lib-chips" id="libChips"></div>
       <div class="lib-list" id="plSide"></div>
-    </div>
-    <div class="side-now" data-act="open-full" title="To'liq ekranda ochish">
-      <img class="cur-art" alt="">
-      <div class="sn-meta"><small>Hozir ijroda</small><b class="cur-title"></b><span class="cur-artist"></span></div>
-      <span class="eqbars"><i></i><i></i><i></i></span>
     </div>
   </aside>
 
@@ -137,6 +128,8 @@
         <button class="round-btn big-play" data-act="play-all" title="Hammasini ijro etish"><svg class="i"><use href="#i-play"/></svg></button>
       </div>
     </header>
+    <!-- one tab row under the title for every section that has parts (Kutubxona, Siz) -->
+    <nav class="sub-tabs hidden" id="subTabs"></nav>
 
     <section id="viewList" class="view">
       <div id="topHero" class="top-hero hidden"></div>
@@ -259,16 +252,6 @@
 
         <section class="set-group" id="sgApp">
           <h2 class="set-h"><svg class="i"><use href="#i-gear"/></svg>Ilova</h2>
-          <div class="set-card stats-card" data-view-go="stats">
-            <span class="fx-ico"><svg class="i"><use href="#i-chart"/></svg></span>
-            <div class="watch-meta"><b>Tinglash statistikasi</b><small>Qancha tingladingiz, sevimli ijrochilaringiz va kunlik faollik</small></div>
-            <svg class="i chev"><use href="#i-chev-right"/></svg>
-          </div>
-          <div class="set-card stats-card" data-view-go="history">
-            <span class="fx-ico"><svg class="i"><use href="#i-clock"/></svg></span>
-            <div class="watch-meta"><b>Tinglash tarixi</b><small>Oxirgi tinglagan qo'shiqlaringiz, vaqti bilan</small></div>
-            <svg class="i chev"><use href="#i-chev-right"/></svg>
-          </div>
           <div class="about-card">
             <img src="img/logo.svg" alt="">
             <div class="about-meta"><b>Navo <span id="aboutVer"></span></b><small id="aboutState">Yangilanish tekshirilmagan</small></div>
@@ -298,11 +281,11 @@
       <button class="btn-ghost np-idle-go" data-view-go="library"><svg class="i"><use href="#i-library"/></svg>Kutubxonani ochish</button>
     </div>
     <canvas class="viz" id="npViz"></canvas>
-    <div class="np-about" id="npAbout"></div>
     <div class="np-next">
-      <div class="np-next-head"><span>Keyingi</span><button class="link" data-view-go="queue">Hammasi</button></div>
+      <div class="np-next-head"><span>Navbatda keyingi</span><button class="link" data-view-go="queue">Navbatni ochish</button></div>
       <div id="npNextList"></div>
     </div>
+    <div class="np-about" id="npAbout"></div>
   </aside>
 </div>
 
@@ -334,6 +317,7 @@
     <input type="range" class="volume" min="0" max="100" value="85">
     <button class="icon-btn fx-btn" data-act="fx-menu" title="Audio effektlar (Slowed, 8D…)"><svg class="i"><use href="#i-sparkle"/></svg></button>
     <button class="icon-btn sleep-btn" data-act="sleep" title="Uyqu taymeri"><svg class="i"><use href="#i-moon"/></svg><span class="badge"></span></button>
+    <button class="icon-btn queue-btn" data-act="queue-toggle" title="Navbat"><svg class="i"><use href="#i-queue"/></svg></button>
     <button class="icon-btn" data-view-go="eq" data-sg="sgSound" title="Ekvalayzer va sozlamalar"><svg class="i"><use href="#i-eq"/></svg></button>
     <button class="icon-btn mini-btn desktop-only" data-act="mini" title="Mini pleyer (Ctrl+Shift+M)"><svg class="i"><use href="#i-mini"/></svg></button>
     <button class="icon-btn full-btn" data-act="open-full" title="To'liq ekran"><svg class="i"><use href="#i-expand"/></svg></button>
@@ -345,8 +329,7 @@
   <span class="tab-pill" id="tabPill"></span>
   <button class="tab active" data-view="home"><svg class="i"><use href="#i-home"/></svg><span>Bosh</span></button>
   <button class="tab" data-view="library"><svg class="i"><use href="#i-note"/></svg><span>Kutubxona</span></button>
-  <button class="tab" data-view="favorites"><svg class="i"><use href="#i-heart"/></svg><span>Sevimli</span></button>
-  <button class="tab" data-view="queue"><svg class="i"><use href="#i-queue"/></svg><span>Navbat</span></button>
+  <button class="tab" data-view="you"><svg class="i"><use href="#i-user"/></svg><span>Siz</span></button>
   <button class="tab" data-view="eq"><svg class="i"><use href="#i-gear"/></svg><span>Sozlama</span></button>
 </nav>
 

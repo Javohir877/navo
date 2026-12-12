@@ -24,7 +24,17 @@ const EQ_PRESETS = {
 const AUDIO_EXT = ['mp3','flac','wav','ogg','oga','opus','m4a','mp4','aac','webm','weba','wma','ape','wv','aiff','aif','aifc','amr','awb','3gp','mka','ac3','eac3','dts','m4b','caf','tta','mpc','au','snd','spx','mp2','mpga','dsf','dff','alac'];
 const AUDIO_SET = new Set(AUDIO_EXT);
 const LOSSLESS = new Set(['flac','wav','aiff','aif','aifc','ape','wv','alac','dsf','dff','tta']);
-const VIEW_TITLES = { home: 'Bosh sahifa', library: 'Kutubxona', top: 'Top', favorites: 'Sevimlilar', queue: 'Navbat', eq: 'Sozlamalar', stats: 'Statistika', history: 'Tinglash tarixi' };
+const VIEW_TITLES = { home: 'Bosh sahifa', library: 'Kutubxona', top: 'Top', favorites: 'Sevimlilar', queue: 'Navbat', eq: 'Sozlamalar', stats: 'Statistika', history: 'Tinglash tarixi', you: 'Siz' };
+// four sections, the same on phone and computer: every page belongs to one of them
+const YOU_TABS = ['top', 'stats', 'history'];
+function sectionFor(v) {
+  v = String(v);
+  if (/^(ar:|al:|pl:)/.test(v) || v === 'favorites') return 'library';
+  if (YOU_TABS.includes(v)) return 'you';
+  if (/^mx:/.test(v)) return 'home';
+  return v === 'queue' ? '' : v;
+}
+const headTitle = v => YOU_TABS.includes(v) ? 'Siz' : viewTitle(v);
 const grpName = v => { try { return decodeURIComponent(String(v).slice(3)); } catch { return String(v).slice(3); } };
 const viewTitle = v => String(v).startsWith('mx:') ? ((MIX.get(String(v).slice(3)) || {}).name || 'Miks') : String(v).startsWith('ar:') ? grpName(v) : String(v).startsWith('al:') ? grpName(v).split('\u0001')[0] || 'Albom' : String(v).startsWith('pl:') ? ((PL.list.find(p => p.id === v.slice(3)) || {}).name || 'Pleylist') : (VIEW_TITLES[v] || 'Kutubxona');
 
@@ -135,7 +145,7 @@ function setCompact(on, quiet) {
   document.documentElement.classList.toggle('compact', S.compact);
   const b = $('#collapseBtn');
   if (b) { b.setAttribute('aria-pressed', S.compact); b.title = S.compact ? 'Panellarni ochish (Ctrl+B)' : 'Panellarni yig\'ish (Ctrl+B)'; }
-  if (!quiet) persist();
+  if (!quiet) { persist(); if (S.view === 'home' && typeof renderList === 'function') renderList(); }
 }
 /* ---------- Mini player (desktop): small always-on-top window ---------- */
 let miniOn = false;
@@ -152,6 +162,15 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.3.5': [
+    "Yangi tuzilish: telefonda ham, kompyuterda ham 4 ta bo'lim — Bosh, Kutubxona, Siz, Sozlamalar",
+    "«Siz» bo'limi: Top, Statistika va Tarix bitta sahifada, yorliqlar bilan",
+    "Kutubxonada yangi «Pleylistlar» yorlig'i — eng boshida Sevimlilar; telefonda Sevimlilar qo'shiqlar ustida turadi",
+    "«Hozir ijroda» endi takrorlanmaydi: pastki pleyer va o'ng panelda; chap menyu ixchamroq",
+    "Pleyerda navbat tugmasi: bir bosishda navbatni ochib, yana bosib qaytasiz",
+    "O'ng panelda avval «Navbatda keyingi», keyin ijrochi haqida — panel butunligicha aylanadi",
+    "Statistika bo'shligida tushunarli karta, haftalik grafikda daqiqalar; telefonda ekvalayzer tugmalari kattaroq",
+  ],
   '1.3.4': [
     "Qo'shiqni o'chirsangiz — «Qaytarish» tugmasi bilan bir zumda qaytarib olasiz",
     "Telefonda qo'shiq menyusi pastdan chiqadigan qulay panel bo'ldi: katta tugmalar, tepada qo'shiq nomi va rasmi",
@@ -261,7 +280,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.4';
+  return appVer || '1.3.5';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -1537,9 +1556,9 @@ function fxOrigin() {
   const mVisible = mArt && mArt.offsetParent && (() => { const r = mArt.getBoundingClientRect(); return r.bottom > 40 && r.top < innerHeight - 160; })();
   // in rail mode the now-playing panel is folded away (still laid out, just invisible),
   // so the waves come from the small cover at the bottom of the rail instead
-  const sideArt = S.compact && $('.side-now img');
   const npShown = np.offsetParent && !S.compact;
-  let el = fpOpen ? fpArtEl : npShown ? np : (sideArt && sideArt.offsetParent) ? sideArt : (mVisible ? mArt : $('.p-art'));
+  const heroArt = !npShown && $('.hero-now .bass-art');
+  let el = fpOpen ? fpArtEl : npShown ? np : (heroArt && heroArt.offsetParent) ? heroArt : (mVisible ? mArt : $('.p-art'));
   if (fpOpen && ly.open) el = $('.ly-line.on') || $('#lyrics');
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2, size: Math.max(el === sideArt ? 110 : 40, r.width, r.height), fp: fpOpen };
@@ -1775,7 +1794,7 @@ function rowHTMLWith(t, i, col5) {
     `<div class="num${top ? ' rank' + (i < 3 ? ' r' + (i + 1) : '') : ''}">${i + 1}</div>` +
     thumbDiv(t) +
     `<div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist || 'Noma\'lum ijrochi')}</div></div>` +
-    `<div class="alb">${esc(t.album || '—')}</div>` +
+    `<div class="alb${t.album ? '' : ' none'}">${esc(t.album || '—')}</div>` +
     (col5 || (top ? `<div><span class="plays">${t.plays} marta</span></div>`
          : `<div><span class="chip${LOSSLESS.has(t.ext) ? ' hq' : ''}">${esc((t.ext || '?').toUpperCase())}</span></div>`)) +
     `<div class="dur">${t.duration ? fmtTime(t.duration) : '--:--'}</div>` +
@@ -1788,7 +1807,8 @@ function renderList() {
   $('#viewEq').classList.toggle('hidden', !isEq);
   $('#viewStats').classList.toggle('hidden', !isStats);
   $('.top-tools').classList.toggle('hidden', isEq || isStats);
-  $('#viewTitle').textContent = viewTitle(S.view);
+  $('#viewTitle').textContent = headTitle(S.view);
+  renderSubTabs();
   renderPlSide();
   if (isEq || isStats) { $('#viewCount').textContent = ''; if (isStats) renderStats(); return; }
 
@@ -1797,8 +1817,6 @@ function renderList() {
   const total = ids.reduce((s, id) => s + (S.tracks.get(id).duration || 0), 0);
   $('#viewCount').textContent = ids.length ? `${ids.length} ta qo'shiq · ${fmtTime(total)}` : '';
   $('#cntLibrary').textContent = S.order.length || '';
-  const favN = S.order.filter(id => S.tracks.get(id).fav).length;
-  $('#cntFav').textContent = favN || '';
 
   const list = $('#trackList'), empty = $('#empty');
   renderTopHero(ids);
@@ -1822,8 +1840,8 @@ function renderList() {
   }
   if (S.view === 'library' && S.libMode !== 'songs' && S.order.length) {
     empty.classList.add('hidden'); list.classList.remove('hidden'); $('.list-head').classList.add('hidden');
-    list.innerHTML = nowCardHTML() + heroNowHTML() + libTabsHTML() + (S.libMode === 'artists' ? artistsGridHTML() : albumsGridHTML());
-    $('#viewCount').textContent = S.libMode === 'artists' ? `${groupArtists().length} ta ijrochi` : `${groupAlbums().length} ta albom`;
+    list.innerHTML = S.libMode === 'playlists' ? playlistsGridHTML() : S.libMode === 'artists' ? artistsGridHTML() : albumsGridHTML();
+    $('#viewCount').textContent = S.libMode === 'playlists' ? `${PL.list.length + 1} ta pleylist` : S.libMode === 'artists' ? `${groupArtists().length} ta ijrochi` : `${groupAlbums().length} ta albom`;
     return;
   }
   list.classList.toggle('queue-mode', S.view === 'queue' && !S.query.trim());
@@ -1870,7 +1888,7 @@ function renderList() {
   list.classList.remove('hidden');
   $('.list-head').classList.add('hidden');      // the header now lives inside the list (sticky)
   const head = `<div class="list-head in"><span>#</span><span></span><span>Nomi</span><span>Albom</span><span>${col5}</span><span class="r">Vaqt</span><span></span></div>`;
-  list.innerHTML = nowCardHTML() + heroNowHTML() + (S.view === 'library' && !S.query.trim() ? libTabsHTML() : '') + searchGroupsHTML() + head + ids.map((id, i) => rowHTML(S.tracks.get(id), i)).join('');
+  list.innerHTML = (S.view === 'library' ? favPinHTML() : '') + searchGroupsHTML() + head + ids.map((id, i) => rowHTML(S.tracks.get(id), i)).join('');
   markPlaying();
 }
 /* ---------- library carousels: "Siz uchun" + "Yaqinda qo'shilgan" ---------- */
@@ -1986,7 +2004,7 @@ function renderNext() {
 const isPhone = () => matchMedia('(max-width: 820px)').matches;
 function nowCardHTML() {
   const t = cur();
-  if (!t || !isPhone() || S.query.trim() || !['home', 'library', 'top', 'favorites'].includes(S.view)) return '';
+  if (!t || !isPhone() || S.query.trim() || S.view !== 'home') return '';
   const art = $('.p-art') && $('.p-art').getAttribute('src') ? $('.p-art').getAttribute('src') : thumbFor(t);
   return `<div class="m-now" data-act="open-full">` +
     `<div class="m-now-bg" style="background-image:${$('#fpBg').style.backgroundImage || 'none'}"></div>` +
@@ -1995,9 +2013,11 @@ function nowCardHTML() {
     `<span class="cur-artist">${esc(t.artist || 'Noma\'lum ijrochi')}</span><canvas class="viz" id="mViz"></canvas></div></div>`;
 }
 /* desktop library: a stage for the song that is playing — its own colours, cover, live bars */
+const npPanelShown = () => !S.compact && !!$('#nowPanel') && $('#nowPanel').offsetWidth > 0;
+const heroWanted = () => !!cur() && !isPhone() && S.view === 'home' && !npPanelShown();
 function heroNowHTML() {
   const t = cur();
-  if (!t || isPhone() || S.view !== 'home') return '';
+  if (!heroWanted()) return '';
   const art = $('.p-art') && $('.p-art').getAttribute('src') ? $('.p-art').getAttribute('src') : thumbFor(t);
   return `<section class="hero-now">` +
     `<div class="hn-bg" style="background-image:${$('#fpBg').style.backgroundImage || 'none'}"></div>` +
@@ -2013,25 +2033,19 @@ function syncNowCard() {
   if (!isPhone()) {                          // desktop: the big "now playing" stage on top of the library
     if (S.view !== 'home') return;
     const hero = $('.hero-now');
-    if (!hero && cur()) { renderList(); return; }
+    if (!hero !== !heroWanted()) { renderList(); return; }
     if (hero) { const bg = $('.hn-bg', hero); if (bg) bg.style.backgroundImage = $('#fpBg').style.backgroundImage; }
     return;
   }
-  if (!['home', 'library', 'top', 'favorites'].includes(S.view)) return;
+  if (S.view !== 'home') return;
   const card = $('.m-now');
   if (!card && cur()) { renderList(); return; }
   if (card) { const bg = $('.m-now-bg', card); if (bg) bg.style.backgroundImage = $('#fpBg').style.backgroundImage; }
 }
 /* sliding indicator under the active tab */
 // phone tab bar: pages without their own tab light up the tab they belong to
-function tabFor(v) {
-  v = String(v);
-  if (/^(ar:|al:|pl:)/.test(v)) return 'library';
-  if (/^mx:/.test(v) || ['top', 'stats', 'history'].includes(v)) return 'home';
-  return v;
-}
 function moveTabPill() {
-  const t = tabFor(S.view);
+  const t = sectionFor(S.view);
   $$('#tabbar .tab').forEach(b => b.classList.toggle('active', b.dataset.view === t));
   const pill = $('#tabPill'), a = $('#tabbar .tab.active');
   if (pill) pill.style.opacity = a ? '' : '0';
@@ -2042,9 +2056,14 @@ function moveTabPill() {
 window.addEventListener('resize', moveTabPill);
 
 function setView(v) {
+  if (v === 'you') v = YOU_TABS.includes(S.youTab) ? S.youTab : 'top';
+  if (YOU_TABS.includes(v)) S.youTab = v;
+  if (v === 'queue' && S.view !== 'queue') S.beforeQueue = S.view;
   if (S.view === 'home' || S.view === 'library') S.backTo = S.view;
   S.view = v;
-  $$('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  const sec = sectionFor(v);
+  const qb = $('.queue-btn'); if (qb) qb.classList.toggle('on', v === 'queue');
+  $$('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v || (b.matches('.nav-item, .tab') && b.dataset.view === sec)));
   moveTabPill();
   const lst = $('#trackList'), main = $('#main');
   main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter');
@@ -2547,7 +2566,11 @@ async function toggleFav(id) {
   if (r) { r.classList.toggle('on', t.fav); $('use', r).setAttribute('href', t.fav ? '#i-heart-fill' : '#i-heart'); }
   if (id === S.currentId) syncFav();
   if (S.view === 'favorites') renderList();
-  else $('#cntFav').textContent = S.order.filter(x => S.tracks.get(x).fav).length || '';
+  else {   // keep the Sevimlilar counts (sidebar, phone pin) right without redrawing the list
+    renderPlSide();
+    const pin = $('.fav-pin small');
+    if (pin) pin.textContent = S.order.filter(x => S.tracks.get(x).fav).length + ' ta qo\'shiq';
+  }
   if (t.fav) heartBurst(id);
   toast(t.fav ? 'Sevimlilarga qo\'shildi ♥' : 'Sevimlilardan olib tashlandi');
 }
@@ -2728,9 +2751,36 @@ function groupAlbums() {
   for (const id of S.order) { const t = S.tracks.get(id), k = albumKey(t); if (!k) continue; const g = m.get(k) || { key: k, name: t.album, artist: t.albumArtist || artistOf(t), year: t.year, ids: [], art: null }; g.ids.push(id); if (!g.art && t.artKey && S.thumbs.get(t.artKey)) g.art = t; m.set(k, g); }
   return [...m.values()].sort((x, y) => y.ids.length - x.ids.length || String(x.name).localeCompare(String(y.name)));
 }
-function libTabsHTML() {
-  const b = (m, ic, l) => `<button class="lib-tab${S.libMode === m ? ' on' : ''}" data-act="lib-mode" data-mode="${m}">${icon(ic)}${l}</button>`;
-  return `<div class="lib-tabs">${b('songs', 'note', 'Qo\'shiqlar')}${b('artists', 'user', 'Ijrochilar')}${b('albums', 'disc', 'Albomlar')}</div>`;
+function renderSubTabs() {
+  const box = $('#subTabs'); if (!box) return;
+  const v = S.view;
+  let html = '';
+  if (YOU_TABS.includes(v)) {
+    const b = (k, ic, l) => `<button class="lib-tab${v === k ? ' on' : ''}" data-view="${k}">${icon(ic)}${l}</button>`;
+    html = b('top', 'flame', 'Top') + b('stats', 'chart', 'Statistika') + b('history', 'clock', 'Tarix');
+  } else if (v === 'library' && S.order.length) {
+    const b = (m, ic, l) => `<button class="lib-tab${S.libMode === m ? ' on' : ''}" data-act="lib-mode" data-mode="${m}">${icon(ic)}${l}</button>`;
+    html = b('songs', 'note', 'Qo\'shiqlar') + b('playlists', 'playlist', 'Pleylistlar') + b('artists', 'user', 'Ijrochilar') + b('albums', 'disc', 'Albomlar');
+  }
+  box.innerHTML = html ? `<div class="lib-tabs">${html}</div>` : '';
+  box.classList.toggle('hidden', !html);
+}
+// Sevimlilar first, then your playlists, then a card to make a new one
+function playlistsGridHTML() {
+  const favN = S.order.filter(id => S.tracks.get(id).fav).length;
+  const hit = n => !q8() || String(n).toLowerCase().includes(q8());
+  const cards = [];
+  if (hit('Sevimlilar')) cards.push(`<div class="grp-card pl" data-view="favorites"><div class="grp-art fav-art">${icon('heart-fill')}</div><b>Sevimlilar</b><span>${favN} ta qo'shiq</span></div>`);
+  PL.list.filter(p => hit(p.name)).forEach(p => { const c = plCover(p), n = p.ids.filter(id => S.tracks.has(id)).length;
+    cards.push(`<div class="grp-card pl" data-view="pl:${esc(p.id)}"><div class="grp-art${c ? '' : ' ph'}"${c ? ` style="background-image:url('${c}')"` : ''}>${c ? '' : icon('playlist')}</div><b>${esc(p.name)}</b><span>${n} ta qo'shiq</span></div>`); });
+  if (!q8()) cards.push(`<div class="grp-card pl" data-act="pl-new"><div class="grp-art ph add">${icon('plus')}</div><b>Yangi pleylist</b><span>Yaratish</span></div>`);
+  return cards.length ? `<div class="grp-grid">${cards.join('')}</div>` : '<div class="pl-empty">' + icon('playlist') + '<b>Pleylist topilmadi</b><span>Boshqa nom bilan qidirib ko\'ring.</span></div>';
+}
+// phone has no sidebar: Sevimlilar sits pinned on top of the song list
+function favPinHTML() {
+  if (!isPhone() || S.query.trim()) return '';
+  const n = S.order.filter(id => S.tracks.get(id).fav).length;
+  return `<div class="fav-pin" data-view="favorites"><span class="fp-ic">${icon('heart-fill')}</span><span class="fp-t"><b>Sevimlilar</b><small>${n} ta qo'shiq</small></span>${icon('chev-right')}</div>`;
 }
 const q8 = () => S.query.trim().toLowerCase();
 function artistsGridHTML() {
@@ -2948,7 +2998,7 @@ function renderStats() {
   const libDur = T.reduce((s, t) => s + (t.duration || 0), 0);
   const byArtist = new Map();
   T.forEach(t => { const a = firstArtist(t.artist) || 'Noma\'lum ijrochi'; const o = byArtist.get(a) || { secs: 0, plays: 0, t }; o.secs += t.listened || 0; o.plays += t.plays || 0; byArtist.set(a, o); });
-  const artists = [...byArtist.entries()].filter(([, o]) => o.secs > 0).sort((a, b) => b[1].secs - a[1].secs).slice(0, 5);
+  const artists = [...byArtist.entries()].filter(([, o]) => o.secs >= 30).sort((a, b) => b[1].secs - a[1].secs).slice(0, 5);
   const tracks = T.filter(t => t.plays > 0).sort((a, b) => (b.plays - a.plays) || ((b.listened || 0) - (a.listened || 0))).slice(0, 5);
   const days = [];
   for (let k = 6; k >= 0; k--) { const d = new Date(); d.setDate(d.getDate() - k); days.push({ d, s: DAILY.map[dayKey(d)] || 0 }); }
@@ -2956,9 +3006,20 @@ function renderStats() {
   const week = days.reduce((s, x) => s + x.s, 0);
   const DN = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
   const tile = (v, l) => `<div class="st-tile"><b>${v}</b><span>${l}</span></div>`;
+  if (listened < 60 && !plays) {
+    // nothing worth charting yet: say what will appear here and offer music instead of empty bars
+    box.innerHTML = `<div class="st-empty"><div class="st-e-ic">${icon('chart')}</div>` +
+      `<h3>Statistikangiz shu yerda yig'iladi</h3>` +
+      `<p>Qo'shiq tinglang — eng ko'p eshitganlaringiz, sevimli ijrochingiz va haftalik tinglash vaqtingiz shu yerda paydo bo'ladi.</p>` +
+      (S.order.length ? `<button class="btn btn-primary" data-act="np-shuffle">${icon('shuffle')}Tasodifiy ijro</button>` : '') +
+      `<small>Kutubxonada ${S.order.length} ta qo'shiq · ${fmtHours(libDur)}</small></div>`;
+    return;
+  }
+  const short = x => x < 60 ? '<1 daq' : x < 3600 ? Math.round(x / 60) + ' daq' : (x / 3600).toFixed(1).replace(/\.0$/, '') + ' soat';
+  const today = dayKey(new Date());
   box.innerHTML =
     `<div class="st-tiles">${tile(fmtHours(listened), 'jami tinglagansiz')}${tile(plays, 'marta tinglangan')}${tile(fmtHours(week), 'shu hafta')}${tile(S.order.length, 'qo\'shiq · ' + fmtHours(libDur))}</div>` +
-    `<div class="st-card"><h3>Oxirgi 7 kun</h3><div class="st-bars">${days.map(x => `<div class="st-bar"><i style="height:${Math.max(3, Math.round(100 * x.s / maxDay))}%" title="${fmtHours(x.s)}"></i><span>${DN[x.d.getDay()]}</span></div>`).join('')}</div></div>` +
+    `<div class="st-card"><h3>Oxirgi 7 kun</h3><div class="st-bars">${days.map(x => `<div class="st-bar${dayKey(x.d) === today ? ' today' : ''}${x.s ? '' : ' zero'}">${x.s ? `<b>${short(x.s)}</b>` : ''}<i style="height:${Math.max(3, Math.round(100 * x.s / maxDay))}%" title="${fmtHours(x.s)}"></i><span>${DN[x.d.getDay()]}</span></div>`).join('')}</div>${week ? '' : '<p class="st-week-none">Bu hafta hali hech narsa tinglanmagan</p>'}</div>` +
     `<div class="st-grid"><div class="st-card"><h3>Eng ko'p tinglangan ijrochilar</h3>${artists.length ? artists.map(([a, o], i) => `<div class="st-row"><em>${i + 1}</em>${thumbDiv(o.t)}<div class="meta"><div class="t">${esc(a)}</div><div class="a">${fmtHours(o.secs)} · ${o.plays} marta</div></div></div>`).join('') : '<p class="st-none">Qo\'shiq tinglang — statistikangiz shu yerda yig\'iladi.</p>'}</div>` +
     `<div class="st-card"><h3>Eng ko'p tinglangan qo'shiqlar</h3>${tracks.length ? tracks.map((t, i) => `<div class="st-row" data-play-id="${esc(t.id)}"><em>${i + 1}</em>${thumbDiv(t)}<div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist || 'Noma\'lum ijrochi')} · ${t.plays} marta</div></div></div>`).join('') : '<p class="st-none">Hali hech bir qo\'shiq 30 soniyadan ko\'p tinglanmagan.</p>'}</div></div>`;
 }
@@ -3522,7 +3583,7 @@ function applyAnim() {
 }
 let dealDir = 1;
 function coverSource() {
-  for (const sel of ['.m-now .bass-art', '#player .p-art', '.side-now img']) {
+  for (const sel of ['.m-now .bass-art', '#player .p-art', '.hero-now .bass-art']) {
     const el = $(sel);
     if (!el || !el.offsetParent) continue;
     const r = el.getBoundingClientRect();
@@ -3575,7 +3636,7 @@ function dealCover(newSrc) {
     if (tt) tt.animate([{ transform: `translateX(${d * 26}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 140, easing: SPRING, fill: 'backwards' });
   }
   // small covers: a soft pop
-  for (const el of $$('#player .p-art, .side-now img, .m-now .bass-art')) {
+  for (const el of $$('#player .p-art, .hero-now .bass-art, .m-now .bass-art')) {
     if (el.offsetParent) el.animate([{ transform: 'scale(.82)', opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: SPRING });
   }
   setTimeout(fitTitle, 60);
@@ -3912,6 +3973,7 @@ function bind() {
       case 'open-full-mobile': if (matchMedia('(max-width: 820px)').matches) openFull(); break;
       case 'close-full': closeFull(); break;
       case 'fp-queue': closeFull(); setView('queue'); break;
+      case 'queue-toggle': setView(S.view === 'queue' ? (S.beforeQueue && S.beforeQueue !== 'queue' ? S.beforeQueue : 'home') : 'queue'); break;
     }
   });
 
@@ -4270,6 +4332,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();
