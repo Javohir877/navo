@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('navo', {
   appVersion: () => ipcRenderer.invoke('app-version'),
   openRelease: url => ipcRenderer.invoke('open-release', url),
   miniMode: on => ipcRenderer.invoke('mini-mode', !!on),
+  windowTheme: light => ipcRenderer.send('window-theme', !!light),
   openSearch: (q, images) => ipcRenderer.invoke('open-search', q, !!images),
   httpJson: url => ipcRenderer.invoke('http-json', url),
   setPlaying: playing => ipcRenderer.send('play-state', !!playing),

@@ -403,11 +403,19 @@ ipcMain.handle('app-version', () => app.getVersion());
 ipcMain.handle('open-release', (_e, url) => {
   if (typeof url === 'string' && url.startsWith('https://github.com/Javohir877/navo/')) shell.openExternal(url);
 });
+/* Window buttons (minimise / maximise / close) follow the app theme: dark icons on Oq */
+let winSymbols = '#f6f5fb';
+ipcMain.on('window-theme', (_e, light) => {
+  winSymbols = light ? '#14121e' : '#f6f5fb';
+  if (!win || win.isDestroyed()) return;
+  try { win.setBackgroundColor(light ? '#e9eaef' : '#07070d'); } catch { /* */ }
+  try { win.setTitleBarOverlay({ color: 'rgba(0,0,0,0)', symbolColor: winSymbols, height: 44 }); } catch { /* not on this OS */ }
+});
 /* Mini player: a small always-on-top window with just the player */
 let normalBounds = null;
 ipcMain.handle('mini-mode', (_e, on) => {
   if (!win || win.isDestroyed()) return false;
-  const overlay = h => { try { win.setTitleBarOverlay({ color: 'rgba(0,0,0,0)', symbolColor: '#f6f5fb', height: h }); } catch { /* not on this OS */ } };
+  const overlay = h => { try { win.setTitleBarOverlay({ color: 'rgba(0,0,0,0)', symbolColor: winSymbols, height: h }); } catch { /* not on this OS */ } };
   if (on) {
     if (win.isFullScreen()) win.setFullScreen(false);
     if (win.isMaximized()) win.unmaximize();

@@ -106,7 +106,7 @@ const S = {
   eq: { on: true, gains: EQ_PRESETS['Oddiy'].slice(), preset: 'Oddiy' },
   currentId: null, playing: false,
   lastTime: 0,
-  lite: null, viz: true, bass: true, netCovers: true, compact: false,
+  lite: null, theme: null, viz: true, bass: true, netCovers: true, compact: false,
   fx: { speed: 1, reverb: 0, d8: false, preset: 'Oddiy' },
   fxStyle: 'auto',
   fade: 0,
@@ -127,7 +127,7 @@ function loadSettings() {
       unshuffled: Array.isArray(s.unshuffled) ? s.unshuffled : null,
       currentId: s.currentId || null, lastTime: s.lastTime || 0, source: s.source || 'Kutubxona',
       compact: s.compact === true,
-      lite: typeof s.lite === 'boolean' ? s.lite : null, viz: s.viz !== false, bass: s.bass !== false, netCovers: s.netCovers !== false,
+      lite: typeof s.lite === 'boolean' ? s.lite : null, theme: ['glass', 'dark', 'light'].includes(s.theme) ? s.theme : null, viz: s.viz !== false, bass: s.bass !== false, netCovers: s.netCovers !== false,
       fx: s.fx && typeof s.fx.speed === 'number' ? s.fx : { speed: 1, reverb: 0, d8: false, preset: 'Oddiy' },
       fxStyle: s.fxStyle || 'auto',
       fade: typeof s.fade === 'number' ? s.fade : 0,
@@ -162,6 +162,14 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.3.6': [
+    "Uch mavzu: Shisha (shaffof, qo'shiq rangida), Qora va Oq — Sozlamalar → Ko'rinish",
+    "Oq mavzuda oyna tugmalari va telefonning yuqori/pastki panellari ham oqaradi",
+    "Kompyuterda menyu, kutubxona, o'ng panel va pleyer endi bitta yaxlit oyna",
+    "Telefonda mini pleyer va pastki menyu bitta blok bo'ldi",
+    "Audio effektlar menyusi: guruhlar (Sekin, Tez, Makon), har biriga o'z belgisi va qisqa izoh, tanlangani ✓ bilan",
+    "Blurni avval o'chirganlarda avtomatik Qora mavzu yoqiladi",
+  ],
   '1.3.5': [
     "Yangi tuzilish: telefonda ham, kompyuterda ham 4 ta bo'lim — Bosh, Kutubxona, Siz, Sozlamalar",
     "«Siz» bo'limi: Top, Statistika va Tarix bitta sahifada, yorliqlar bilan",
@@ -280,7 +288,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.5';
+  return appVer || '1.3.6';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -344,7 +352,7 @@ function persist() {
       localStorage.setItem('navo.state', JSON.stringify({
         sort: S.sort, shuffle: S.shuffle, repeat: S.repeat, volume: S.volume, muted: S.muted,
         queue: S.queue, qIndex: S.qIndex, unshuffled: S.unshuffled, currentId: S.currentId,
-        lastTime: audio.currentTime || S.lastTime, source: S.source, eq: S.eq, lite: S.lite, compact: S.compact, viz: S.viz, bass: S.bass, netCovers: S.netCovers, fx: S.fx, fxStyle: S.fxStyle, fade: S.fade, norm: S.norm, anim: IS_DESKTOP ? S.anim : true, animPhone: IS_DESKTOP ? undefined : S.anim,
+        lastTime: audio.currentTime || S.lastTime, source: S.source, eq: S.eq, lite: S.lite, theme: S.theme, compact: S.compact, viz: S.viz, bass: S.bass, netCovers: S.netCovers, fx: S.fx, fxStyle: S.fxStyle, fade: S.fade, norm: S.norm, anim: IS_DESKTOP ? S.anim : true, animPhone: IS_DESKTOP ? undefined : S.anim,
       }));
     } catch { /* storage full or blocked */ }
   }, 300);
@@ -707,9 +715,38 @@ function syncFxUi() {
   $('#fxState').textContent = S.fx.preset || 'Maxsus';
   $$('#fxPresets .preset').forEach(b => b.classList.toggle('active', b.dataset.fx === S.fx.preset));
 }
+/* The effects menu: grouped, one icon per kind, a short line on what each does.
+   Speeds in the line come straight from FX_PRESETS, so they never drift apart. */
+const FX_GROUPS = [
+  ['', ['Oddiy']],
+  ['Sekin', ['Slowed', 'Slowed + Reverb', 'Super Slowed', 'Ultra Slowed']],
+  ['Tez', ['Sped up', 'Nightcore', 'Hardstyle']],
+  ['Makon', ['Concert Hall', '8D audio']],
+];
+const FX_INFO = {
+  'Oddiy':           ['fx-off', 'Asl ovoz, effektsiz'],
+  'Slowed':          ['fx-slow', 'yengil aks-sado'],
+  'Slowed + Reverb': ['fx-slow', 'chuqur aks-sado'],
+  'Super Slowed':    ['fx-slower', 'kuchli aks-sado va bass'],
+  'Ultra Slowed':    ['fx-slower', 'zal aks-sadosi, og\'ir bass'],
+  'Sped up':         ['fx-fast', 'ovoz ingichkaroq, jo\'shqin'],
+  'Nightcore':       ['fx-fast', 'ovoz ingichka va baland'],
+  'Hardstyle':       ['fx-fast', 'zarbali bass, qizg\'in ovoz'],
+  'Concert Hall':    ['fx-hall', 'katta konsert zalidagidek'],
+  '8D audio':        ['fx-8d', 'ovoz quloqlar orasida aylanadi'],
+};
+function fxLine(n) {
+  const p = FX_PRESETS[n], d = (FX_INFO[n] || [])[1] || '';
+  if (!p || n === 'Oddiy' || p.speed === 1) return d.charAt(0).toUpperCase() + d.slice(1);
+  return `${p.speed}× tezlik, ${d}`;
+}
 function openFxMenu(x, y) {
-  showMenu('<div class="menu-title">Audio effektlar</div>' + Object.keys(FX_PRESETS).map(n =>
-    `<button data-m="${n}" class="${S.fx.preset === n ? 'sel' : ''}">${icon(S.fx.preset === n ? 'check' : 'sparkle')}${n}</button>`).join(''),
+  const item = n => { const on = S.fx.preset === n;
+    return `<button data-m="${esc(n)}" class="fx-item${on ? ' sel' : ''}" role="menuitemradio" aria-checked="${on}">` +
+      `<span class="fx-ic">${icon((FX_INFO[n] || ['sparkle'])[0])}</span>` +
+      `<span class="fx-t"><b>${esc(n)}</b><small>${esc(fxLine(n))}</small></span>${on ? icon('check') : ''}</button>`; };
+  showMenu('<div class="menu-title">Audio effektlar</div>' + FX_GROUPS.map(([g, names]) =>
+    (g ? `<div class="fx-grp">${g}</div>` : '') + names.filter(n => FX_PRESETS[n]).map(item).join('')).join(''),
   x, y, setFxPreset);
   $('#menu').classList.add('fx-menu');
 }
@@ -910,12 +947,14 @@ function rgbToHsl(r, g, b) {
   let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, s, l];
 }
+let lastPalette = null;
 function setPalette(hues, sats = [0.8, 0.8, 0.8]) {
+  lastPalette = [hues, sats];
   const root = document.documentElement.style;
   root.setProperty('--c1', hsl(hues[0], Math.max(.55, sats[0]), .55));
   root.setProperty('--c2', hsl(hues[1], Math.max(.55, sats[1]), .55));
   root.setProperty('--c3', hsl(hues[2], Math.max(.5, sats[2]), .5));
-  const [r, g, b] = hslToRgb(hues[0], Math.min(1, Math.max(.7, sats[0])), .72);
+  const [r, g, b] = hslToRgb(hues[0], Math.min(1, Math.max(.7, sats[0])), themeNow() === 'light' ? .5 : .72);
   root.setProperty('--accent', `rgb(${r}, ${g}, ${b})`);
   root.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
   const au = $('#fpAurora');
@@ -4099,7 +4138,11 @@ function bind() {
     S.eq.gains[+i] = +e.target.value; S.eq.preset = null;
     applyEq(); syncEq(); persist();
   });
-  $('#blurOn').addEventListener('change', e => { S.lite = !e.target.checked; applyLite(); persist(); });
+  $('#themePick').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    S.theme = b.dataset.theme; S.lite = S.theme !== 'glass';
+    applyLite(); persist();
+  });
   $('#vizOn').addEventListener('change', e => { S.viz = e.target.checked; startLoop(); persist(); });
   $('#bassOn').addEventListener('change', e => { S.bass = e.target.checked; if (S.bass && cur() && beatFor !== S.currentId) prepareBeats(cur()); startLoop(); persist(); });
 
@@ -4246,10 +4289,26 @@ function bind() {
 /* ============================================================
    Boot
    ============================================================ */
+/* Three looks: Shisha (see-through, cover colours), Qora and Oq (flat, no blur).
+   Older saves only knew "blur on/off": off meant Qora. */
+function themeNow() {
+  if (S.theme) return S.theme;
+  const lite = S.lite === null ? !!S.autoLite : S.lite;
+  return lite ? 'dark' : 'glass';
+}
 function applyLite() {
-  S.liteOn = S.lite === null ? !!S.autoLite : S.lite;
-  document.documentElement.classList.toggle('lite', S.liteOn);
-  $('#blurOn').checked = !S.liteOn;
+  const th = themeNow();
+  S.liteOn = th !== 'glass';
+  const root = document.documentElement;
+  const was = root.classList.contains('t-light');
+  root.classList.toggle('lite', S.liteOn);
+  root.classList.toggle('t-dark', th === 'dark');
+  root.classList.toggle('t-light', th === 'light');
+  $$('#themePick [data-theme]').forEach(b => { const on = b.dataset.theme === th; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const meta = $('meta[name=theme-color]'); if (meta) meta.content = th === 'light' ? '#e9eaef' : th === 'dark' ? '#060607' : '#07070d';
+  if (NAVO && NAVO.windowTheme) NAVO.windowTheme(th === 'light');
+  if (NativeMedia && NativeMedia.barTheme) NativeMedia.barTheme({ light: th === 'light', color: th === 'light' ? '#E9EAEF' : th === 'dark' ? '#060607' : '#07070D' }).catch(() => {});
+  if (was !== (th === 'light') && lastPalette) setPalette(...lastPalette);
   $('#vizOn').checked = S.viz;
   $('#bassOn').checked = S.bass;
   $('#netCoversOn').checked = S.netCovers;

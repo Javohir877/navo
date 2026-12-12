@@ -99,6 +99,31 @@ public class NavoMediaPlugin extends Plugin {
         call.resolve(o);
     }
 
+    /** Status and navigation bars follow the app's theme (Oq: light bars with dark icons). */
+    @PluginMethod
+    public void barTheme(PluginCall call) {
+        final boolean light = Boolean.TRUE.equals(call.getBoolean("light", false));
+        final String hex = call.getString("color", light ? "#E9EAEF" : "#07070D");
+        if (getActivity() == null) { call.resolve(); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                android.view.Window w = getActivity().getWindow();
+                int c = android.graphics.Color.parseColor(hex);
+                w.setStatusBarColor(c);
+                w.setNavigationBarColor(c);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    android.view.View d = w.getDecorView();
+                    int f = d.getSystemUiVisibility();
+                    f = light ? (f | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) : (f & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                        f = light ? (f | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) : (f & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                    d.setSystemUiVisibility(f);
+                }
+            } catch (Exception ignored) { }
+        });
+        call.resolve();
+    }
+
     /** Opens the system dialog that lets the user exempt Navo; falls back to the settings list. */
     @PluginMethod
     public void batteryAsk(PluginCall call) {
