@@ -162,6 +162,12 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.3.7': [
+    "To'liq pleyerdagi to'lqinni bosing yoki suring — qo'shiq o'sha joyga o'tadi",
+    "Bitta xato endi effektlar, vaqt va surish chizig'ini to'xtatib qo'ymaydi",
+    "Vaqt va surish chizig'i zaxira yo'l bilan ham yangilanadi — 0:00 da qotib qolmaydi",
+    "Sozlamalar → Ilova: «Xatolar jurnali» — biror narsa buzilsa, nusxalab yuboring",
+  ],
   '1.3.6': [
     "Uch mavzu: Shisha (shaffof, qo'shiq rangida), Qora va Oq — Sozlamalar → Ko'rinish",
     "Oq mavzuda oyna tugmalari va telefonning yuqori/pastki panellari ham oqaradi",
@@ -288,7 +294,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.6';
+  return appVer || '1.3.7';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -379,6 +385,24 @@ function hideToast(delay = 1200) { clearTimeout(toastTimer); toastTimer = setTim
    Audio engine
    ============================================================ */
 const audio = new Audio();
+/* ---------- error journal ----------
+   Anything that goes wrong is kept (last 20, no repeats) so it can be copied from
+   Sozlamalar → Ilova and sent — a bug on someone's phone is otherwise invisible. */
+const ERRLOG_KEY = 'navo.errlog';
+function logErr(e, where = '') {
+  try {
+    const msg = String((e && (e.message || e.reason)) || e).slice(0, 300);
+    const stack = String((e && e.stack) || '').split('\n').slice(0, 4).join(' | ').slice(0, 600);
+    const list = JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]');
+    const same = list.find(x => x.msg === msg && x.where === where);
+    if (same) { same.n = (same.n || 1) + 1; same.last = Date.now(); }
+    else list.push({ msg, where, stack, n: 1, first: Date.now(), last: Date.now(), ver: (typeof appVer !== 'undefined' && appVer) || '' });
+    localStorage.setItem(ERRLOG_KEY, JSON.stringify(list.slice(-20)));
+    if (typeof syncErrLog === 'function') syncErrLog();
+  } catch { /* the journal itself must never throw */ }
+}
+window.addEventListener('error', e => logErr(e.error || e.message, 'window'));
+window.addEventListener('unhandledrejection', e => logErr(e.reason, 'promise'));
 audio.preload = 'auto';
 // Phones get shorter reverb tails: long convolutions starve the audio thread and crackle.
 const LITE_AUDIO = !IS_DESKTOP || !!(NAVO && NAVO.devTest && /lite/.test(location.hash));
@@ -488,12 +512,16 @@ function ensureGraph() {
     master = actx.createGain(); master.gain.value = LITE_AUDIO ? 0.8 : 0.94;
     const clip = outClip = actx.createWaveShaper(); clip.curve = softClipCurve();
     analyser.connect(master).connect(clip).connect(actx.destination);
-    applyEq();
-    applyFx();
   } catch (e) {
     console.warn('WebAudio unavailable', e);
+    logErr(e, 'audio-graph');
     actx = null; analyser = null;
+    return;
   }
+  // The sound already flows through the graph here. If applying the EQ / effects throws,
+  // keep the graph (dropping actx would leave effects, visualizer and bass dead for good).
+  try { applyEq(); } catch (e) { logErr(e, 'applyEq'); }
+  try { applyFx(); } catch (e) { logErr(e, 'applyFx'); }
 }
 /* ---------- loudness levelling ("Ovozni tenglashtirish") ----------
    Every song's loudness is measured while it plays (RMS of the raw file, quiet parts skipped)
@@ -895,7 +923,7 @@ audio.addEventListener('loadedmetadata', () => {
 });
 let lastPersist = 0;
 audio.addEventListener('timeupdate', () => {
-  if (!S.playing) updateProgress();
+  if (!S.playing || performance.now() - lastProg > 700) updateProgress();
   const now = Date.now();
   if (now - lastPersist > 5000) { lastPersist = now; persist(); }
 });
@@ -1674,12 +1702,20 @@ let loopOn = false, idleFrames = 0;
 function startLoop() { if (!loopOn) { loopOn = true; idleFrames = 0; requestAnimationFrame(tick); } }
 let lastProg = 0, lastDraw = 0;
 let vizMoving = false;
+let tickErrAt = 0;
 function tick(ts) {
+  let again = false;
+  try { again = tickFrame(ts); }
+  catch (e) { again = true; if (ts - tickErrAt > 5000) { tickErrAt = ts; logErr(e, 'frame'); } }
+  if (again) requestAnimationFrame(tick); else loopOn = false;
+}
+// one frame of progress, lyrics, bass effect and visualizer; returns whether to keep going
+function tickFrame(ts) {
   const dt = Math.min(64, Math.max(1, ts - (lastTs || ts - 16)));
   lastTs = ts;
   if (S.playing && ts - lastProg > 250) { lastProg = ts; updateProgress(); }
   lyricsTick();
-  if (!S.viz && !S.bass && !(ly.open && S.playing)) { loopOn = false; lastTs = 0; clearViz(); applyPulse(0); fxDraw(0); edgeEl.style.opacity = '0'; lastEdge = -1; return; }
+  if (!S.viz && !S.bass && !(ly.open && S.playing)) { lastTs = 0; clearViz(); applyPulse(0); fxDraw(0); edgeEl.style.opacity = '0'; lastEdge = -1; return false; }
 
   // bass effect: every frame for smoothness
   const bassMoving = S.bass ? bassPulse(dt, ts) : (applyPulse(0), false);
@@ -1699,8 +1735,8 @@ function tick(ts) {
   } else if (!S.viz) { vizMoving = false; if (ts - lastDraw >= 32) { lastDraw = ts; clearViz(); } }
 
   if (!S.playing && !bassMoving && !vizMoving && !fxMoving) idleFrames++; else idleFrames = 0;
-  if (idleFrames > 40) { loopOn = false; lastTs = 0; return; }
-  requestAnimationFrame(tick);
+  if (idleFrames > 40) { lastTs = 0; return false; }
+  return true;
 }
 let vizDt = 16;
 const vizRaw = new Float32Array(512);
@@ -4108,6 +4144,22 @@ function bind() {
     if (r) loadIndex(+r.dataset.q, true);
   });
 
+  // the big waveform in the full player is a seek bar too: tap or drag along it
+  const fpv = $('#fpViz');
+  if (fpv) {
+    let drag = false;
+    const frac = e => { const r = fpv.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+    const show = f => { if (!isFinite(audio.duration)) return; seeking = true;
+      $$('.seek').forEach(r => { r.value = Math.round(f * 1000); setFill(r); });
+      $$('.t-cur').forEach(el => { el.textContent = fmtTime(f * audio.duration); }); };
+    fpv.addEventListener('pointerdown', e => { if (!isFinite(audio.duration)) return; drag = true; try { fpv.setPointerCapture(e.pointerId); } catch { /* */ } show(frac(e)); });
+    fpv.addEventListener('pointermove', e => { if (drag) show(frac(e)); });
+    const end = e => { if (!drag) return; drag = false; seeking = false;
+      if (isFinite(audio.duration)) seekTo(frac(e) * audio.duration); updatePositionState(); };
+    fpv.addEventListener('pointerup', end);
+    fpv.addEventListener('pointercancel', () => { drag = false; seeking = false; updateProgress(true); });
+  }
+
   // seek & volume
   $$('.seek').forEach(r => {
     r.addEventListener('input', () => {
@@ -4138,6 +4190,8 @@ function bind() {
     S.eq.gains[+i] = +e.target.value; S.eq.preset = null;
     applyEq(); syncEq(); persist();
   });
+  const elb = $('#errLogBtn'); if (elb) elb.addEventListener('click', copyErrLog);
+  syncErrLog();
   $('#themePick').addEventListener('click', e => {
     const b = e.target.closest('[data-theme]'); if (!b) return;
     S.theme = b.dataset.theme; S.lite = S.theme !== 'glass';
@@ -4296,6 +4350,19 @@ function themeNow() {
   const lite = S.lite === null ? !!S.autoLite : S.lite;
   return lite ? 'dark' : 'glass';
 }
+function syncErrLog() {
+  const b = $('#errLogBtn'); if (!b) return;
+  let n = 0; try { n = JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]').length; } catch { /* */ }
+  b.classList.toggle('hidden', !n);
+  const c = $('#errLogN'); if (c) c.textContent = n;
+}
+async function copyErrLog() {
+  let list = []; try { list = JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'); } catch { /* */ }
+  const text = `Navo ${appVer || ''} · ${navigator.userAgent}\n` + list.map(x =>
+    `[${new Date(x.last).toLocaleString()}] ×${x.n} ${x.where}: ${x.msg}${x.stack ? '\n   ' + x.stack : ''}`).join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Xatolar jurnali nusxalandi — menga yuboring'); }
+  catch { toast('Nusxalab bo\'lmadi'); }
+}
 function applyLite() {
   const th = themeNow();
   S.liteOn = th !== 'glass';
@@ -4391,6 +4458,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();
