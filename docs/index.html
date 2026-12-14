@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Navo — musiqangizni his qiling</title>
 <meta name="description" content="Navo — barcha formatlarni o'ynaydigan, bass bilan sinxron effektli, bepul musiqa pleyeri. Windows, Linux va Android uchun yuklab oling.">
-<meta name="theme-color" content="#ff2e6e">
+<meta name="theme-color" content="#5b3df5">
 <meta property="og:title" content="Navo — musiqangizni his qiling">
 <meta property="og:description" content="Barcha formatlar, bass bilan sinxron effektlar, Slowed + Reverb, qo'shiq matni. Windows, Linux va Android uchun bepul.">
 <meta property="og:image" content="img/player.jpg">
@@ -19,9 +19,9 @@
 
 <!-- the stage: one colour field that changes with every section, Navo's own wave and rings drifting over it -->
 <div class="stage" aria-hidden="true">
-  <svg class="shape s-wave" viewBox="0 0 600 600"><path d="M120 470V150c120 0 110 165 200 165s85 155 190 155V150"/></svg>
-  <svg class="shape s-ring" viewBox="0 0 600 600"><path d="M210 110a260 260 0 0 1 0 380"/></svg>
-  <svg class="shape s-ring2" viewBox="0 0 600 600"><path d="M180 60a330 330 0 0 1 0 480"/></svg>
+  <svg class="shape s-wave" viewBox="0 0 600 600"><path d="M110 560V300a190 190 0 0 1 380 0v260"/><path d="M225 560V310a75 75 0 0 1 150 0v250"/></svg>
+  <svg class="shape s-ring" viewBox="0 0 600 600"><path d="M120 580V330a180 180 0 0 1 360 0v250"/></svg>
+  <svg class="shape s-ring2" viewBox="0 0 600 600"><path d="M60 600V320a240 240 0 0 1 480 0v280"/></svg>
   <div class="shape s-orb"></div>
   <div class="grain"></div>
   <div class="vignette"></div>
@@ -42,7 +42,7 @@
   <div class="news">
     <a class="news-card" href="#download">
       <span class="nc-art nc-a"><svg viewBox="0 0 24 24"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg></span>
-      <span class="nc-t"><b>Navo <span id="newsVer">1.3.8</span> <em>Yangi!</em></b><small id="newsTxt">Yangi logo: ikki arka — «n» harfi va tarqalayotgan ovoz.</small></span>
+      <span class="nc-t"><b>Navo <span id="newsVer">1.3.9</span> <em>Yangi!</em></b><small id="newsTxt">Navo 2026 — yilingiz yakuni, qo'shiq radiosi, A–B takrorlash va yangi bass effektlari.</small></span>
     </a>
     <a class="news-card" href="#features">
       <span class="nc-art nc-b"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
@@ -71,7 +71,7 @@
       <span class="sticker sm">Ochiq kod</span>
       <a href="https://github.com/Javohir877/navo" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/Javohir877/navo/releases" target="_blank" rel="noopener">Barcha versiyalar</a>
-      <span class="menu-ver">VER. <b class="verTxt">1.3.8</b></span>
+      <span class="menu-ver">VER. <b class="verTxt">1.3.9</b></span>
     </div>
   </div>
 </nav>
@@ -79,9 +79,9 @@
 <main id="top">
 
   <!-- HERO -->
-  <section class="hero" data-tone="pink">
+  <section class="hero" data-tone="echo">
     <div class="hero-body">
-      <span class="sticker">v<span class="verTxt">1.3.8</span> · Bepul</span>
+      <span class="sticker">v<span class="verTxt">1.3.9</span> · Bepul</span>
       <h1 class="mega">
         <span class="ln"><span>Musiqangizni</span></span>
         <span class="ln"><span><em class="hand">his qiling.<svg viewBox="0 0 420 34" preserveAspectRatio="none"><path d="M4 24C70 10 150 8 230 14s140 10 186-4"/></svg></em></span></span>
@@ -123,12 +123,12 @@
   </section>
 
   <!-- FORMATS -->
-  <section class="formats" aria-label="Qo'llab-quvvatlanadigan formatlar" data-tone="violet">
+  <section class="formats" aria-label="Qo'llab-quvvatlanadigan formatlar" data-tone="lilac">
     <div class="marquee"><div class="mq-track" id="fmtTrack"></div></div>
   </section>
 
   <!-- FEATURES -->
-  <section class="block" id="features" data-tone="violet">
+  <section class="block" id="features" data-tone="lilac">
     <div class="block-head">
       <span class="sticker">Imkoniyatlar</span>
       <h2 class="big">Oddiy pleyer<br>emas.</h2>
@@ -148,7 +148,7 @@
   </section>
 
   <!-- WHY: Navo next to the usual options -->
-  <section class="block" id="why" data-tone="pink">
+  <section class="block" id="why" data-tone="echo">
     <div class="block-head">
       <span class="sticker">Nega Navo?</span>
       <h2 class="big">Hammasi<br>bitta joyda.</h2>
@@ -187,11 +187,11 @@
   </section>
 
   <!-- DOWNLOAD -->
-  <section class="block" id="download" data-tone="orange">
+  <section class="block" id="download" data-tone="indigo">
     <div class="block-head">
       <span class="sticker">Yuklab olish</span>
       <h2 class="big">Bepul.<br>Hozirning o'zida.</h2>
-      <p>Versiya <b class="verTxt" id="ver">1.3.8</b> · <a href="https://github.com/Javohir877/navo/releases" target="_blank" rel="noopener">barcha versiyalar</a></p>
+      <p>Versiya <b class="verTxt" id="ver">1.3.9</b> · <a href="https://github.com/Javohir877/navo/releases" target="_blank" rel="noopener">barcha versiyalar</a></p>
     </div>
     <div class="dl-grid">
       <a class="dl" data-plat="Windows" href="https://github.com/Javohir877/navo/releases/latest/download/Navo-Setup.exe">
@@ -269,7 +269,7 @@
   </section>
 
   <!-- FAQ -->
-  <section class="block" id="faq" data-tone="violet">
+  <section class="block" id="faq" data-tone="lilac">
     <div class="block-head">
       <span class="sticker">Savollar</span>
       <h2 class="big">Ko'p<br>so'raladi.</h2>
@@ -285,7 +285,7 @@
   </section>
 
   <!-- FINAL -->
-  <section class="final" data-tone="pink">
+  <section class="final" data-tone="echo">
     <span class="sticker">Tayyormisiz?</span>
     <h2 class="mega small"><span class="ln"><span>Navo bilan</span></span><span class="ln"><span><em class="hand">tinglang.<svg viewBox="0 0 420 34" preserveAspectRatio="none"><path d="M4 24C70 10 150 8 230 14s140 10 186-4"/></svg></em></span></span></h2>
     <a class="btn btn-solid" href="#download"><span class="b-t"><b>Yuklab olish</b><small>Windows · Android · Linux</small></span></a>

@@ -68,6 +68,8 @@
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
     <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></symbol>
+    <symbol id="i-ab" viewBox="0 0 24 24"><path d="M3 17l3-9 3 9M4 14h4"/><path d="M14 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2.5 2.5 0 0 1 0 5H14z"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></symbol>
   </defs>
 </svg>
@@ -81,12 +83,11 @@
 </div>
 
 <div id="splash">
-  <svg class="sp-mark" viewBox="0 0 64 64" aria-hidden="true">
-    <defs><filter id="spg" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter></defs>
-    <path class="sp-glow" pathLength="1" d="M15 48V32a17 17 0 0 1 34 0v16" filter="url(#spg)"/>
-    <path class="sp-line" pathLength="1" d="M15 48V32a17 17 0 0 1 34 0v16"/>
-    <path class="sp-line sp-in" pathLength="1" d="M25 48V33a7 7 0 0 1 14 0v15"/>
-  </svg>
+  <div class="sp-mark" aria-hidden="true">
+    <i class="sp-halo"></i>
+    <svg class="sp-b" viewBox="0 0 64 64"><path d="M25 48V33a7 7 0 0 1 14 0v15" fill="none" stroke="#c9bcff" stroke-width="5" stroke-linecap="round"/></svg>
+    <svg class="sp-a" viewBox="0 0 64 64"><path d="M15 48V32a17 17 0 0 1 34 0v16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>
+  </div>
   <span class="sp-word"><b>N</b><b>a</b><b>v</b><b>o</b></span>
 </div>
 
@@ -128,6 +129,7 @@
           <input id="search" type="search" placeholder="Qidirish…" autocomplete="off"><kbd class="desktop-only search-kbd">Ctrl K</kbd>
         </label>
         <button class="round-btn" data-act="sort-menu" title="Saralash"><svg class="i"><use href="#i-sort"/></svg></button>
+        <button class="round-btn hidden" id="saveQueueBtn" data-act="save-queue" title="Navbatni pleylist qilib saqlash"><svg class="i"><use href="#i-playlist"/></svg></button>
         <button class="round-btn" data-act="shuffle-all" title="Aralash ijro"><svg class="i"><use href="#i-shuffle"/></svg></button>
         <button class="round-btn mobile-only" data-act="add-menu" title="Qo'shish"><svg class="i"><use href="#i-plus"/></svg></button>
         <button class="round-btn big-play" data-act="play-all" title="Hammasini ijro etish"><svg class="i"><use href="#i-play"/></svg></button>
@@ -213,6 +215,13 @@
             </div>
             <div class="presets" id="stylePresets"></div>
           </div>
+          <div class="eq-card fx-card">
+            <div class="eq-head">
+              <span class="fx-ico"><svg class="i"><use href="#i-sparkle"/></svg></span>
+              <div><b>Vizual effektlar</b><small id="vfxState">Hammasi yoqiq</small></div>
+            </div>
+            <div class="presets" id="vfxPick"></div>
+          </div>
         </section>
 
         <section class="set-group" id="sgLook">
@@ -278,6 +287,7 @@
       <div class="bass-glow"></div>
       <div class="boom-ring"></div>
       <img class="cur-art np-art bass-art" alt="" data-act="open-full">
+      <div class="rgb-split"><i></i><i></i></div>
       <div class="art-clip np-clip"><i class="glare"></i></div>
       <button class="icon-btn sm art-edit" data-act="edit-current" title="Tahrirlash"><svg class="i"><use href="#i-edit"/></svg></button>
     </div>
@@ -364,6 +374,7 @@
       <div class="boom-ring"></div>
       <div class="boom-ring r2"></div>
       <img class="cur-art fp-art" id="fpArt" alt="">
+      <div class="rgb-split"><i></i><i></i></div>
       <div class="art-clip fp-clip"><i class="glare"></i></div>
     </div>
     <div class="fp-info">
@@ -377,6 +388,7 @@
       </div>
       <canvas class="viz" id="fpViz"></canvas>
       <div class="seek-row big">
+        <div class="ab-band hidden" id="abBand"><i class="ab-a">A</i><i class="ab-b">B</i></div>
         <input type="range" class="seek" min="0" max="1000" value="0" step="1">
         <div class="times"><span class="t-cur">0:00</span><span class="cur-info"></span><span class="t-dur">0:00</span></div>
       </div>
@@ -395,6 +407,8 @@
       <div class="fp-tools">
         <button class="fp-tool fx-btn" data-act="fx-menu" title="Audio effektlar (Slowed, 8D…)"><svg class="i"><use href="#i-sparkle"/></svg><span>Effekt</span></button>
         <button class="fp-tool lyrics-btn" data-act="lyrics" title="Qo'shiq matni (L)"><svg class="i"><use href="#i-mic"/></svg><span>Matn</span></button>
+        <button class="fp-tool ab-btn" data-act="ab" title="A–B takrorlash: ikki nuqta orasini aylantirish"><svg class="i"><use href="#i-ab"/></svg><span>A–B</span></button>
+        <button class="fp-tool" data-act="radio-now" title="Shu qo'shiq radiosi"><svg class="i"><use href="#i-radio"/></svg><span>Radio</span></button>
         <button class="fp-tool" data-act="share-card" title="Ulashish kartasi"><svg class="i"><use href="#i-share"/></svg><span>Ulashish</span></button>
         <button class="fp-tool sleep-btn" data-act="sleep" title="Uyqu taymeri"><svg class="i"><use href="#i-moon"/></svg><span>Taymer</span><span class="badge"></span></button>
         <button class="fp-tool" data-act="fp-queue" title="Navbat"><svg class="i"><use href="#i-queue"/></svg><span>Navbat</span></button>

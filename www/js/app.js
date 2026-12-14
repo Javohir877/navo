@@ -109,6 +109,7 @@ const S = {
   lite: null, theme: null, viz: true, bass: true, netCovers: true, compact: false,
   fx: { speed: 1, reverb: 0, d8: false, preset: 'Oddiy' },
   fxStyle: 'auto',
+  vfxOff: [],
   fade: 0,
   norm: true,
   anim: true,
@@ -130,6 +131,7 @@ function loadSettings() {
       lite: typeof s.lite === 'boolean' ? s.lite : null, theme: ['glass', 'dark', 'light'].includes(s.theme) ? s.theme : null, viz: s.viz !== false, bass: s.bass !== false, netCovers: s.netCovers !== false,
       fx: s.fx && typeof s.fx.speed === 'number' ? s.fx : { speed: 1, reverb: 0, d8: false, preset: 'Oddiy' },
       fxStyle: s.fxStyle || 'auto',
+      vfxOff: Array.isArray(s.vfxOff) ? s.vfxOff : [],
       fade: typeof s.fade === 'number' ? s.fade : 0,
       norm: s.norm !== false,
       anim: IS_DESKTOP ? s.anim !== false : s.animPhone === true,
@@ -162,6 +164,16 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.3.9': [
+    "Navo 2026 — yilingiz yakuni: top qo'shiqlar, yilning ijrochisi, daqiqalar va ulashish kartasi",
+    "Bass to'lqinlari yana butun ekranga tarqaladi (1.3.5 dan beri ishlamay qolgan edi)",
+    "Yangi effektlar: nur chiziqlari, RGB glitch, kamera zarbasi; Glitch va Kosmik uslublari",
+    "Sozlamalarda har bir vizual effektni alohida yoqish yoki o'chirish",
+    "Qo'shiq radiosi: istalgan qo'shiqdan unga o'xshashlar miksi (⋯ menyu yoki to'liq pleyer)",
+    "A–B takrorlash: qo'shiqning yoqqan qismini qayta-qayta aylantiring",
+    "Navbatni bir bosishda pleylist qilib saqlash",
+    "Ochilish ekrani endi qotmaydi; sayt yangi logoga moslandi",
+  ],
   '1.3.8': [
     "Yangi logo: ikki arka — «n» harfi va tarqalayotgan ovoz",
     "Ilova belgisi, ochilish ekrani va bildirishnoma belgisi ham yangilandi",
@@ -298,7 +310,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.8';
+  return appVer || '1.3.9';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -362,7 +374,7 @@ function persist() {
       localStorage.setItem('navo.state', JSON.stringify({
         sort: S.sort, shuffle: S.shuffle, repeat: S.repeat, volume: S.volume, muted: S.muted,
         queue: S.queue, qIndex: S.qIndex, unshuffled: S.unshuffled, currentId: S.currentId,
-        lastTime: audio.currentTime || S.lastTime, source: S.source, eq: S.eq, lite: S.lite, theme: S.theme, compact: S.compact, viz: S.viz, bass: S.bass, netCovers: S.netCovers, fx: S.fx, fxStyle: S.fxStyle, fade: S.fade, norm: S.norm, anim: IS_DESKTOP ? S.anim : true, animPhone: IS_DESKTOP ? undefined : S.anim,
+        lastTime: audio.currentTime || S.lastTime, source: S.source, eq: S.eq, lite: S.lite, theme: S.theme, compact: S.compact, viz: S.viz, bass: S.bass, netCovers: S.netCovers, fx: S.fx, fxStyle: S.fxStyle, vfxOff: S.vfxOff, fade: S.fade, norm: S.norm, anim: IS_DESKTOP ? S.anim : true, animPhone: IS_DESKTOP ? undefined : S.anim,
       }));
     } catch { /* storage full or blocked */ }
   }, 300);
@@ -881,6 +893,43 @@ function prev() {
   if (i < 0) i = S.repeat === 'all' ? S.queue.length - 1 : 0;
   loadIndex(i, true);
 }
+/* ---------- A–B repeat: loop the part between two points ----------
+   1st press sets A, 2nd sets B and starts looping, 3rd turns it off. Checked every 40 ms
+   (timeupdate is too coarse), only while a loop is on. */
+const AB = { a: null, b: null, timer: 0 };
+function abSync() {
+  const d = audio.duration, band = $('#abBand'), on = AB.a != null;
+  $$('.ab-btn').forEach(b => { b.classList.toggle('on', on); const s = b.querySelector('span'); if (s) s.textContent = AB.b != null ? 'A–B ✓' : on ? 'B ni tanlang' : 'A–B'; });
+  if (!band) return;
+  band.classList.toggle('hidden', !on || !isFinite(d) || !d);
+  if (!on || !isFinite(d) || !d) return;
+  const a = AB.a / d * 100, b = (AB.b != null ? AB.b : audio.currentTime) / d * 100;
+  band.style.left = a.toFixed(2) + '%';
+  band.style.width = Math.max(0.6, b - a).toFixed(2) + '%';
+  band.classList.toggle('open', AB.b == null);
+}
+function abClear(quiet) {
+  const was = AB.a != null;
+  AB.a = AB.b = null; clearInterval(AB.timer); AB.timer = 0; abSync();
+  if (was && !quiet) toast('A–B takrorlash o\'chirildi');
+}
+function abPress() {
+  if (!S.currentId || !isFinite(audio.duration)) return;
+  const t = audio.currentTime;
+  if (AB.a == null) {
+    AB.a = t; abSync();
+    clearInterval(AB.timer); AB.timer = setInterval(abSync, 250);       // the open band grows with the playhead
+    toast(`A: ${fmtTime(t)} — endi B nuqtani bosing`);
+  } else if (AB.b == null) {
+    if (t - AB.a < 1) { AB.a = Math.max(0, t - 5); }                    // too short: make it a 5 s loop
+    AB.b = Math.max(t, AB.a + 1);
+    clearInterval(AB.timer);
+    AB.timer = setInterval(() => { if (AB.b != null && !audio.paused && (audio.currentTime >= AB.b || audio.currentTime < AB.a - 0.5)) seekTo(AB.a); }, 40);
+    abSync();
+    toast(`🔁 ${fmtTime(AB.a)} – ${fmtTime(AB.b)} takrorlanmoqda`);
+  } else abClear();
+}
+audio.addEventListener('emptied', () => abClear(true));
 function seekTo(sec) { if (isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration - 0.05, sec)); }
 
 function toggleShuffle() {
@@ -1417,12 +1466,18 @@ async function analyzeBeats(t) {
 }
 
 const FX_STYLES = {
-  calm:    { label: 'Sokin',    boomTh: 2,    minGap: 1400, waves: 1, kind: 'soft',  dur: 2400, sparks: 0,    punch: 0.35, shake: 0,   flash: 0,   edge: 0.45, rays: 0.4, ripple: true },
-  rap:     { label: 'Rep',      boomTh: 0.5,  minGap: 560,  waves: 1, kind: 'crisp', dur: 650,  sparks: 0.25, punch: 1.35, shake: 0.6, flash: 0,   edge: 1,    rays: 0.7 },
-  phonk:   { label: 'Phonk',    boomTh: 0.5,  minGap: 450,  waves: 3, kind: '',      dur: 1150, sparks: 1.2,  punch: 1,    shake: 1,   flash: 1,   edge: 1,    rays: 1.4 },
-  electro: { label: 'Elektron', boomTh: 0.5,  minGap: 440,  waves: 2, kind: '',      dur: 900,  sparks: 0.8,  punch: 0.75, shake: 0,   flash: 0.7, edge: 1,    rays: 2 },
-  pop:     { label: 'Pop',      boomTh: 0.55, minGap: 520,  waves: 2, kind: '',      dur: 1000, sparks: 0.6,  punch: 0.8,  shake: 0,   flash: 0.4, edge: 0.8,  rays: 1 },
+  // glitch = RGB split of the cover, streak = light streaks bursting out, zoom = camera punch on the player
+  calm:    { label: 'Sokin',    boomTh: 2,    minGap: 1400, waves: 1, kind: 'soft',  dur: 2400, sparks: 0,    punch: 0.35, shake: 0,   flash: 0,   edge: 0.45, rays: 0.4, ripple: true, glitch: 0,   streak: 0,   zoom: 0 },
+  rap:     { label: 'Rep',      boomTh: 0.5,  minGap: 560,  waves: 1, kind: 'crisp', dur: 650,  sparks: 0.25, punch: 1.35, shake: 0.6, flash: 0,   edge: 1,    rays: 0.7, glitch: 0.5, streak: 0,   zoom: 0.7 },
+  phonk:   { label: 'Phonk',    boomTh: 0.5,  minGap: 450,  waves: 3, kind: '',      dur: 1150, sparks: 1.2,  punch: 1,    shake: 1,   flash: 1,   edge: 1,    rays: 1.4, glitch: 1,   streak: 1,   zoom: 1 },
+  electro: { label: 'Elektron', boomTh: 0.5,  minGap: 440,  waves: 2, kind: '',      dur: 900,  sparks: 0.8,  punch: 0.75, shake: 0,   flash: 0.7, edge: 1,    rays: 2,   glitch: 0.7, streak: 1,   zoom: 0.5 },
+  pop:     { label: 'Pop',      boomTh: 0.55, minGap: 520,  waves: 2, kind: '',      dur: 1000, sparks: 0.6,  punch: 0.8,  shake: 0,   flash: 0.4, edge: 0.8,  rays: 1,   glitch: 0,   streak: 0.5, zoom: 0.3 },
+  glitch:  { label: 'Glitch',   boomTh: 0.5,  minGap: 380,  waves: 2, kind: 'crisp', dur: 800,  sparks: 0.4,  punch: 1.1,  shake: 0.4, flash: 0.5, edge: 1,    rays: 1.6, glitch: 1.4, streak: 0.6, zoom: 0.8 },
+  cosmic:  { label: 'Kosmik',   boomTh: 0.6,  minGap: 700,  waves: 2, kind: 'soft',  dur: 1800, sparks: 1.5,  punch: 0.5,  shake: 0,   flash: 0.2, edge: 0.7,  rays: 1.2, glitch: 0,   streak: 1.3, zoom: 0.4 },
 };
+// which bass visuals are on (Sozlamalar → Effektlar); the style above decides how strong each one is
+const VFX = [['waves', "To'lqinlar"], ['sparks', 'Uchqunlar'], ['streak', 'Nur chiziqlari'], ['glitch', 'RGB glitch'], ['zoom', 'Kamera zarbasi'], ['flash', 'Chaqnash'], ['shake', 'Silkinish']];
+const vfxOn = k => !(S.vfxOff || []).includes(k);
 let FXP = FX_STYLES.pop, detectedStyle = null;
 function applyStyle() {
   const key = S.fxStyle && S.fxStyle !== 'auto' ? S.fxStyle : (detectedStyle && detectedStyle.style) || 'pop';
@@ -1574,6 +1629,7 @@ function boom(strength, mega = false) {
   edgeKick = Math.max(edgeKick, s * FXP.edge);
   fxBurst(s);
   coverPunch(s * FXP.punch);
+  if (vfxOn('glitch') && FXP.glitch && s > 0.4) rgbSplit(s * FXP.glitch, fpOpen);
   // glare sweep across the cover on strong hits
   if (s > 0.45 && performance.now() - lastGlare > 850) {
     lastGlare = performance.now();
@@ -1584,7 +1640,12 @@ function boom(strength, mega = false) {
   }
   if (S.liteOn) return;
   if (fpOpen) {
-    const fl = mega ? 1 : FXP.flash, sh = mega ? Math.max(1, FXP.shake) : FXP.shake;
+    if (vfxOn('zoom') && FXP.zoom && s > 0.35) {
+      const z = 1 + (0.012 + s * 0.02) * FXP.zoom * (mega ? 1.5 : 1);
+      fpBodyEl.animate([{ transform: 'scale(1)' }, { transform: `scale(${z.toFixed(4)})`, offset: 0.16 }, { transform: 'scale(1)' }],
+        { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)', composite: 'add' });
+    }
+    const fl = vfxOn('flash') ? (mega ? 1 : FXP.flash) : 0, sh = vfxOn('shake') ? (mega ? Math.max(1, FXP.shake) : FXP.shake) : 0;
     if (fl) fpFlashEl.animate([{ opacity: 0 }, { opacity: (mega ? 0.8 : 0.55 * s) * fl, offset: 0.15 }, { opacity: 0 }], { duration: mega ? 700 : 480, easing: 'ease-out' });
     if (!sh) return;
     const k = (3 + s * 4) * sh * (mega ? 1.6 : 1);
@@ -1594,7 +1655,7 @@ function boom(strength, mega = false) {
       { transform: `translate(${k * 0.8}px, ${-k * 0.5}px)` },
       { transform: `translate(${-k * 0.4}px, ${k * 0.3}px)` },
       { transform: 'translate(0,0)' },
-    ], { duration: 260, easing: 'ease-out' });
+    ], { duration: 260, easing: 'ease-out', composite: 'add' });
   }
 }
 
@@ -1616,6 +1677,8 @@ function makePool(layer) {
   const p = { layer, waves: [], sparks: [], wi: 0, si: 0 };
   for (let i = 0; i < 6; i++) { const d = document.createElement('i'); d.className = 'fx-wave'; layer.appendChild(d); p.waves.push(d); }
   for (let i = 0; i < 64; i++) { const d = document.createElement('i'); d.className = 'fx-spark'; layer.appendChild(d); p.sparks.push(d); }
+  p.streaks = []; p.ki = 0;
+  for (let i = 0; i < 3; i++) { const d = document.createElement('i'); d.className = 'fx-streak'; layer.appendChild(d); p.streaks.push(d); }
   return p;
 }
 const poolMain = makePool($('#fxLayer')), poolFull = makePool($('#fpFxLayer'));
@@ -1632,7 +1695,7 @@ function fxOrigin() {
   let el = fpOpen ? fpArtEl : npShown ? np : (heroArt && heroArt.offsetParent) ? heroArt : (mVisible ? mArt : $('.p-art'));
   if (fpOpen && ly.open) el = $('.ly-line.on') || $('#lyrics');
   const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, size: Math.max(el === sideArt ? 110 : 40, r.width, r.height), fp: fpOpen };
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, size: Math.max(el.classList.contains('p-art') ? 110 : 40, r.width, r.height), fp: fpOpen };
 }
 function fxWave(pool, o, far, s, delay, kind, dur) {
   const w = pool.waves[pool.wi++ % pool.waves.length];
@@ -1651,16 +1714,42 @@ function fxWave(pool, o, far, s, delay, kind, dur) {
     { opacity: 0 }, { opacity: peak, offset: 0.05 }, { opacity: peak * 0.75, offset: 0.45 }, { opacity: 0 },
   ], { duration: dur, delay, easing: 'linear', fill: 'backwards' });
 }
+// light streaks: a ring of thin rays bursting out of the cover (one GPU-scaled texture)
+function fxStreak(pool, o, far, s) {
+  const d = pool.streaks[pool.ki++ % pool.streaks.length];
+  stopAnims(d);
+  d.style.left = (o.x - WAVE_PX / 2) + 'px';
+  d.style.top = (o.y - WAVE_PX / 2) + 'px';
+  const s0 = (o.size * 0.9) / WAVE_PX, s1 = (far * 1.7) / WAVE_PX, rot = (Math.random() * 30 - 15).toFixed(1);
+  d.animate([{ transform: `scale(${s0}) rotate(0deg)`, opacity: 0 }, { opacity: Math.min(1, 0.45 + s * 0.5), offset: 0.12 },
+    { transform: `scale(${s1}) rotate(${rot}deg)`, opacity: 0 }], { duration: 560 + s * 160, easing: 'cubic-bezier(.12,.7,.25,1)' });
+}
+// RGB glitch: a red and a cyan copy of the cover jump apart and snap back
+function rgbSplit(s, fpOpen) {
+  const k = Math.min(14, 5 + s * 8);
+  $$('.rgb-split').forEach(box => {
+    if (!box.offsetParent && !(fpOpen && box.closest('#fullPlayer'))) return;
+    const img = box.parentElement.querySelector('.cur-art');
+    if (!img || !img.src) return;
+    if (box.dataset.src !== img.src) { box.dataset.src = img.src; box.style.setProperty('--cov', `url("${img.src.replace(/"/g, '%22')}")`); }
+    const [r, c] = box.children, dy = (Math.random() * 4 - 2).toFixed(1);
+    const opt = { duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)' };
+    stopAnims(r); stopAnims(c);
+    r.animate([{ transform: `translate(${-k}px, ${dy}px)`, opacity: 0.75 }, { transform: 'translate(0,0)', opacity: 0 }], opt);
+    c.animate([{ transform: `translate(${k}px, ${-dy}px)`, opacity: 0.75 }, { transform: 'translate(0,0)', opacity: 0 }], opt);
+  });
+}
 function fxBurst(s) {
   const o = fxOrigin();
   const pool = o.fp ? poolFull : poolMain;
   const W = innerWidth, H = innerHeight;
   const far = Math.hypot(Math.max(o.x, W - o.x), Math.max(o.y, H - o.y));
-  const waves = Math.min(IS_DESKTOP ? 3 : 2, boomMega ? 3 : FXP.waves);
-  fxWave(pool, o, far, s, 0, boomMega ? '' : FXP.kind, boomMega ? 1300 : FXP.dur);
+  const waves = vfxOn('waves') ? Math.min(IS_DESKTOP ? 3 : 2, boomMega ? 3 : FXP.waves) : 0;
+  if (waves) fxWave(pool, o, far, s, 0, boomMega ? '' : FXP.kind, boomMega ? 1300 : FXP.dur);
   if (waves > 1 && s > 0.45) fxWave(pool, o, far * 0.75, s * 0.8, 90, 'alt', FXP.dur * 0.88);
   if (waves > 2 && s > 0.8) fxWave(pool, o, far * 0.5, s * 0.6, 180, 'soft', FXP.dur * 0.8);
-  const n = Math.round((S.liteOn ? 6 : 10 + s * 16) * (boomMega ? Math.max(1.4, FXP.sparks * 1.5) : FXP.sparks) * (IS_DESKTOP ? 1 : 0.55));
+  if (vfxOn('streak') && FXP.streak && s > 0.45) fxStreak(pool, o, far, s * FXP.streak);
+  const n = !vfxOn('sparks') ? 0 : Math.round((S.liteOn ? 6 : 10 + s * 16) * (boomMega ? Math.max(1.4, FXP.sparks * 1.5) : FXP.sparks) * (IS_DESKTOP ? 1 : 0.55));
   const reach = 90 + o.size * 0.6;
   for (let i = 0; i < n; i++) {
     const d = pool.sparks[pool.si++ % pool.sparks.length];
@@ -1895,6 +1984,7 @@ function renderList() {
   S.visible = ids;
   const total = ids.reduce((s, id) => s + (S.tracks.get(id).duration || 0), 0);
   $('#viewCount').textContent = ids.length ? `${ids.length} ta qo'shiq · ${fmtTime(total)}` : '';
+  $('#saveQueueBtn').classList.toggle('hidden', !(S.view === 'queue' && ids.length > 1));
   $('#cntLibrary').textContent = S.order.length || '';
 
   const list = $('#trackList'), empty = $('#empty');
@@ -2030,14 +2120,18 @@ const listen = { id: null, pos: 0, secs: 0, counted: false, saved: 0 };
 const DAILY = { map: {}, dirty: 0 };
 try { DAILY.map = JSON.parse(localStorage.getItem('navo.daily') || '{}'); } catch { DAILY.map = {}; }
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// seconds listened per hour of the day (0–23), for "when do you listen most"
+const HOURS = { map: new Array(24).fill(0) };
+try { const h = JSON.parse(localStorage.getItem('navo.hours') || 'null'); if (Array.isArray(h) && h.length === 24) HOURS.map = h.map(v => +v || 0); } catch { /* */ }
 function addDaily(secs) {
   const k = dayKey();
   DAILY.map[k] = (DAILY.map[k] || 0) + secs;
+  HOURS.map[new Date().getHours()] += secs;
   if ((DAILY.dirty += secs) > 20) {
     DAILY.dirty = 0;
     const keys = Object.keys(DAILY.map).sort();
     if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(x => delete DAILY.map[x]);
-    try { localStorage.setItem('navo.daily', JSON.stringify(DAILY.map)); } catch { /* */ }
+    try { localStorage.setItem('navo.daily', JSON.stringify(DAILY.map)); localStorage.setItem('navo.hours', JSON.stringify(HOURS.map.map(v => Math.round(v)))); } catch { /* */ }
   }
 }
 function resetListen(id) { Object.assign(listen, { id, pos: 0, secs: 0, counted: false, saved: 0 }); }
@@ -2972,13 +3066,13 @@ async function openShareCard() {
   const url = await makeShareCard();
   hideToast(0);
   if (!url) return;
-  $('#shareImg').src = url;
+  $('#shareImg').src = url; delete $('#shareImg').dataset.name;
   $('#shareSend').classList.toggle('hidden', IS_DESKTOP);
   $('#shareModal').classList.remove('hidden');
 }
 function closeShare() { $('#shareModal').classList.add('hidden'); }
 async function saveShare(send) {
-  const url = $('#shareImg').src, t = cur(), name = `Navo - ${t ? t.title : 'qo\'shiq'}`;
+  const url = $('#shareImg').src, t = cur(), name = $('#shareImg').dataset.name || `Navo - ${t ? t.title : 'qo\'shiq'}`;
   try {
     if (IS_DESKTOP) { const p = await NAVO.saveImage(url, name); if (p) { toast('Karta saqlandi ✓'); closeShare(); } return; }
     if (!NativeShare) { const a = document.createElement('a'); a.href = url; a.download = name + '.png'; a.click(); return; }
@@ -3012,6 +3106,61 @@ function buildMixes() {
   const forgot = all.filter(id => !T(id).lastPlayed || Date.now() - T(id).lastPlayed > 10 * 864e5);
   add('lost', 'Unutilgan durdonalar', 'Anchadan beri eshitmagansiz', dayShuffle(forgot, 'lost').slice(0, 25), 40);
   add('deep', 'Chuqur sho\'ng\'ish', 'Butun kutubxona, aralash', dayShuffle(all.slice(), 'deep').slice(0, 40), 265);
+  if (RADIO && S.tracks.has(RADIO.seed)) MIX.set('radio', RADIO);
+}
+/* ---------- song radio: an endless-feeling mix built around one song ----------
+   Scores every song by how close it is to the seed: same artist, same album, same folder,
+   same detected beat style / tempo, and how much you like it. Then mixes in a little chance. */
+let RADIO = null;
+try { RADIO = JSON.parse(localStorage.getItem('navo.radio') || 'null'); } catch { RADIO = null; }
+const dirOf = p => String(p || '').replace(/[\\/][^\\/]*$/, '');
+function buildRadio(seedId) {
+  const seed = S.tracks.get(seedId); if (!seed) return null;
+  const sa = artistOf(seed), sAl = seed.album ? albumKey(seed) : '', sDir = dirOf(seed.path);
+  const sb = beatCache.get(seedId), sStyle = sb && sb.style ? sb.style.style : null, sBpm = sb && sb.style ? sb.style.bpm : 0;
+  const maxPlays = Math.max(1, ...S.order.map(id => S.tracks.get(id).plays || 0));
+  const scored = S.order.filter(id => id !== seedId).map(id => {
+    const t = S.tracks.get(id), b = beatCache.get(id);
+    let sc = Math.random() * 1.6;
+    if (artistOf(t) === sa && sa !== 'Noma\'lum ijrochi') sc += 3;
+    if (sAl && t.album && albumKey(t) === sAl) sc += 1.5;
+    if (sDir && dirOf(t.path) === sDir) sc += 0.8;
+    if (b && b.style && sStyle && b.style.style === sStyle) sc += 1.4;
+    if (b && b.style && sBpm && b.style.bpm && Math.abs(b.style.bpm - sBpm) < 12) sc += 1;
+    if (t.fav) sc += 0.9;
+    sc += ((t.plays || 0) / maxPlays) * 1.2;
+    if (t.lastPlayed && Date.now() - t.lastPlayed < 30 * 60e3) sc -= 2;      // just heard it
+    return [id, sc];
+  }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  // no more than two songs of the same artist in a row
+  const out = [seedId], pool = scored.slice(0, 60);
+  while (pool.length && out.length < 50) {
+    const a1 = artistOf(S.tracks.get(out[out.length - 1])), a2 = out.length > 1 ? artistOf(S.tracks.get(out[out.length - 2])) : null;
+    let i = pool.findIndex(id => !(artistOf(S.tracks.get(id)) === a1 && a1 === a2));
+    if (i < 0) i = 0;
+    out.push(pool.splice(i, 1)[0]);
+  }
+  RADIO = { id: 'radio', seed: seedId, name: `${seed.title} radiosi`, sub: `«${seed.title}» ga o'xshash qo'shiqlar`, ids: out, hue: hueOf(seed.title || 'radio') };
+  try { localStorage.setItem('navo.radio', JSON.stringify(RADIO)); } catch { /* */ }
+  return RADIO;
+}
+function startRadio(seedId) {
+  const r = buildRadio(seedId); if (!r) return;
+  if (r.ids.length < 2) { toast('Radio uchun kutubxonada yana qo\'shiqlar kerak'); return; }
+  MIX.set('radio', r);
+  if (S.shuffle) toggleShuffle();
+  playList(r.ids, 0, r.name);
+  toast(`📻 ${r.name}: ${r.ids.length} ta qo'shiq`);
+  if (S.view === 'home' || S.view === 'mx:radio') renderList();
+}
+async function saveQueueAsPl() {
+  const ids = S.queue.filter(id => S.tracks.has(id));
+  if (!ids.length) return;
+  const name = await plAsk({ title: 'Navbatni saqlash', text: `${ids.length} ta qo'shiq yangi pleylistga saqlanadi`, value: S.source && S.source !== 'Navbat' ? S.source : `Pleylist ${PL.list.length + 1}` });
+  if (!name) return;
+  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, ids: [...new Set(ids)], created: Date.now() };
+  PL.list.push(p); plSave(); renderPlSide();
+  toast(`"${name}" pleylisti saqlandi`);
 }
 function mosaic(ids) {
   const arts = []; for (const id of ids) { const t = S.tracks.get(id); if (!t) continue; const th = thumbFor(t); if (!arts.includes(th)) arts.push(th); if (arts.length === 4) break; }
@@ -3047,7 +3196,8 @@ function homeHTML() {
   const arts = groupArtists().filter(g => g.name !== 'Noma\'lum ijrochi').slice(0, 12);
   const artShelf = arts.length < 2 ? '' : `<section class="shelf"><div class="shelf-head"><div><h3>Sevimli ijrochilaringiz</h3><small>Kutubxonangizdagi eng ko'p qo'shiqlar</small></div></div><div class="shelf-row art-row">` +
     arts.map(g => `<div class="art-card" data-view="ar:${esc(encodeURIComponent(g.name))}"><div class="art-av" style="background-image:url('${thumbFor(g.art || T(g.ids[0]))}')"></div><b>${esc(g.name)}</b><span>Ijrochi</span></div>`).join('') + '</div></section>';
-  return nowCardHTML() + `<h2 class="home-greet">${greeting()}</h2><div class="qt-grid">${qt}</div>` + heroNowHTML() +
+  const now = new Date(), wrapSeason = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 20);
+  return nowCardHTML() + `<h2 class="home-greet">${greeting()}</h2><div class="qt-grid">${qt}</div>` + (wrapSeason ? wrapBannerHTML() : '') + heroNowHTML() +
     shelf('again', 'Davom ettiring', 'Yaqinda tinglaganlaringiz', recentPlayed) + mixShelf + artShelf +
     shelf('recent', 'Yaqinda qo\'shilgan', 'Yangi qo\'shiqlaringiz', recentAdded) + plShelfHTML();
 }
@@ -3069,6 +3219,12 @@ function fmtHours(sec) {
   if (sec > 0 && sec < 60) return `${Math.max(1, Math.round(sec))} soniya`;
   const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
   return h ? `${h} soat ${m} daq` : `${m} daqiqa`;
+}
+function wrapBannerHTML() {
+  const T = [...S.tracks.values()];
+  if (!T.some(t => t.plays > 0)) return '';
+  const now = new Date(), y = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+  return `<button class="wrap-banner" data-act="wrapped"><span class="wb-arches"><i></i><i></i></span><span class="wb-txt"><small>Yil yakuni</small><b>Navo ${y}</b><em>Yilingiz musiqada: top qo'shiqlar, ijrochi, daqiqalar</em></span><span class="wb-go">${icon('play')}</span></button>`;
 }
 function renderStats() {
   const box = $('#statsBox'); if (!box) return;
@@ -3096,11 +3252,164 @@ function renderStats() {
   }
   const short = x => x < 60 ? '<1 daq' : x < 3600 ? Math.round(x / 60) + ' daq' : (x / 3600).toFixed(1).replace(/\.0$/, '') + ' soat';
   const today = dayKey(new Date());
-  box.innerHTML =
+  box.innerHTML = wrapBannerHTML() +
     `<div class="st-tiles">${tile(fmtHours(listened), 'jami tinglagansiz')}${tile(plays, 'marta tinglangan')}${tile(fmtHours(week), 'shu hafta')}${tile(S.order.length, 'qo\'shiq · ' + fmtHours(libDur))}</div>` +
     `<div class="st-card"><h3>Oxirgi 7 kun</h3><div class="st-bars">${days.map(x => `<div class="st-bar${dayKey(x.d) === today ? ' today' : ''}${x.s ? '' : ' zero'}">${x.s ? `<b>${short(x.s)}</b>` : ''}<i style="height:${Math.max(3, Math.round(100 * x.s / maxDay))}%" title="${fmtHours(x.s)}"></i><span>${DN[x.d.getDay()]}</span></div>`).join('')}</div>${week ? '' : '<p class="st-week-none">Bu hafta hali hech narsa tinglanmagan</p>'}</div>` +
     `<div class="st-grid"><div class="st-card"><h3>Eng ko'p tinglangan ijrochilar</h3>${artists.length ? artists.map(([a, o], i) => `<div class="st-row"><em>${i + 1}</em>${thumbDiv(o.t)}<div class="meta"><div class="t">${esc(a)}</div><div class="a">${fmtHours(o.secs)} · ${o.plays} marta</div></div></div>`).join('') : '<p class="st-none">Qo\'shiq tinglang — statistikangiz shu yerda yig\'iladi.</p>'}</div>` +
     `<div class="st-card"><h3>Eng ko'p tinglangan qo'shiqlar</h3>${tracks.length ? tracks.map((t, i) => `<div class="st-row" data-play-id="${esc(t.id)}"><em>${i + 1}</em>${thumbDiv(t)}<div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist || 'Noma\'lum ijrochi')} · ${t.plays} marta</div></div></div>`).join('') : '<p class="st-none">Hali hech bir qo\'shiq 30 soniyadan ko\'p tinglanmagan.</p>'}</div></div>`;
+}
+
+/* ---------- Navo <year>: the year in review, told as a story ----------
+   Built only from what this device recorded: daily listening seconds, the hour you listen at,
+   play counts. Slides animate transform/opacity only. */
+function wrapData(year = new Date().getFullYear()) {
+  const T = [...S.tracks.values()];
+  const days = Object.entries(DAILY.map).filter(([k]) => k.startsWith(year + '-'));
+  let secs = days.reduce((s, [, v]) => s + v, 0);
+  if (secs < 60) secs = T.reduce((s, t) => s + (t.listened || 0), 0);
+  const active = days.filter(([, v]) => v >= 60).map(([k]) => k).sort();
+  const best = days.slice().sort((a, b) => b[1] - a[1])[0] || null;
+  let streak = 0, run = 0, prev = null;
+  active.forEach(k => { const d = new Date(k + 'T12:00'); run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1; prev = d; streak = Math.max(streak, run); });
+  const months = Array.from({ length: 12 }, (_, m) => days.filter(([k]) => +k.slice(5, 7) === m + 1).reduce((s, [, v]) => s + v, 0));
+  const songs = T.filter(t => t.plays > 0).sort((a, b) => (b.plays - a.plays) || ((b.listened || 0) - (a.listened || 0)));
+  const byA = new Map();
+  T.forEach(t => { const a = artistOf(t); if (a === 'Noma\'lum ijrochi') return; const o = byA.get(a) || { name: a, secs: 0, plays: 0, t }; o.secs += t.listened || 0; o.plays += t.plays || 0; if ((t.plays || 0) > (o.t.plays || 0)) o.t = t; byA.set(a, o); });
+  const artists = [...byA.values()].filter(o => o.plays > 0).sort((a, b) => b.secs - a.secs || b.plays - a.plays);
+  const plays = T.reduce((s, t) => s + (t.plays || 0), 0);
+  const heard = songs.length, favs = T.filter(t => t.fav).length;
+  const hrs = HOURS.map.reduce((s, v) => s + v, 0) > 600 ? HOURS.map.indexOf(Math.max(...HOURS.map)) : -1;
+  // a listening personality from the numbers
+  const topShare = songs[0] && plays ? songs[0].plays / plays : 0;
+  const kind = topShare > 0.18 ? ['Takrorlash ustasi', 'Yoqqan qo\'shiqni qayta-qayta eshitishni yaxshi ko\'rasiz'] :
+    heard >= Math.max(20, S.order.length * 0.6) ? ['Kashfiyotchi', 'Kutubxonangizning deyarli hammasini eshitib chiqdingiz'] :
+    favs >= 15 ? ['Sadoqatli muxlis', `${favs} ta qo'shiqni sevimlilarga qo'shgansiz`] :
+    hrs >= 22 || (hrs >= 0 && hrs < 5) ? ['Tungi qushi', 'Musiqangiz eng ko\'p tunda yangraydi'] :
+    ['Kayfiyat ovchisi', 'Har xil qo\'shiqlar, har xil kayfiyat'];
+  return { year, secs, mins: Math.round(secs / 60), active: active.length, best, streak, months, songs: songs.slice(0, 5), artists: artists.slice(0, 5), plays, heard, favs, hrs, kind };
+}
+const WR = { i: 0, timer: 0, data: null, el: null, dur: 6500 };
+function wrapSlides(d) {
+  const top = d.songs[0], art = d.artists[0];
+  const big = n => n.toLocaleString('ru-RU').replace(/,/g, ' ');
+  const maxM = Math.max(1, ...d.months);
+  const MN = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+  const hourTxt = h => h < 0 ? '' : h < 5 ? 'tunda' : h < 12 ? 'ertalab' : h < 17 ? 'kunduzi' : h < 22 ? 'kechqurun' : 'tunda';
+  const S1 = [];
+  S1.push({ hue: 255, html: `<div class="wr-logo"><img src="img/logo.svg" alt=""></div><small class="wr-k">Navo</small><h1 class="wr-year">${d.year}</h1><p class="wr-lead">Yilingiz musiqada.<br>Keling, birga eslaymiz.</p>` });
+  S1.push({ hue: 280, html: `<small class="wr-k">Bu yil tingladingiz</small><div class="wr-num">${big(d.mins)}</div><p class="wr-unit">daqiqa</p>` +
+    `<p class="wr-sub">${d.mins >= 60 ? `Bu ${big(Math.round(d.mins / 60))} soatdan ko'proq.` : 'Bu hali boshlanishi!'}${d.active ? ` ${d.active} kun musiqa bilan o'tdi.` : ''}</p>` +
+    (d.best && d.best[1] >= 300 ? `<div class="wr-chip">Eng qizg'in kun: <b>${+d.best[0].slice(8)}-${['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'][+d.best[0].slice(5, 7) - 1]}</b> · ${Math.round(d.best[1] / 60)} daqiqa</div>` : '') });
+  if (d.months.some(v => v > 0)) S1.push({ hue: 230, html: `<small class="wr-k">Oylar bo'yicha</small><h2 class="wr-h">${MN[d.months.indexOf(maxM)]} — eng musiqali oyingiz</h2>` +
+    `<div class="wr-months">${d.months.map((v, i) => `<div class="wr-m${v === maxM ? ' top' : ''}"><i style="--h:${Math.max(3, Math.round(v / maxM * 100))}%;--d:${i}"></i><span>${MN[i].slice(0, 1)}</span></div>`).join('')}</div>` +
+    (d.streak > 1 ? `<div class="wr-chip">Ketma-ket <b>${d.streak} kun</b> musiqa tingladingiz 🔥</div>` : '') });
+  if (art) S1.push({ hue: hueOf(art.name), html: `<small class="wr-k">Yilning ijrochisi</small><div class="wr-av" style="background-image:url('${thumbFor(art.t)}')"></div><h2 class="wr-h big">${esc(art.name)}</h2>` +
+    `<p class="wr-sub">${art.secs >= 60 ? fmtHours(art.secs) + ' · ' : ''}${art.plays} marta tingladingiz</p>` +
+    (d.artists.length > 1 ? `<div class="wr-mini">${d.artists.slice(1, 4).map((o, i) => `<span><em>${i + 2}</em>${esc(o.name)}</span>`).join('')}</div>` : '') });
+  if (top) S1.push({ hue: hueOf(top.title || ''), html: `<small class="wr-k">Yilning qo'shig'i</small><div class="wr-cover" style="background-image:url('${thumbFor(top)}')"></div><h2 class="wr-h">${esc(top.title)}</h2><p class="wr-sub">${esc(artistOf(top))} · <b>${top.plays} marta</b></p>` });
+  if (d.songs.length > 1) S1.push({ hue: 300, html: `<small class="wr-k">Sizning top ${d.songs.length} qo'shig'ingiz</small><div class="wr-list">${d.songs.map((t, i) => `<div class="wr-row" style="--d:${i}"><em>${i + 1}</em><i style="background-image:url('${thumbFor(t)}')"></i><span><b>${esc(t.title)}</b><small>${esc(artistOf(t))} · ${t.plays} marta</small></span></div>`).join('')}</div>` });
+  S1.push({ hue: 200, html: `<small class="wr-k">Siz qanday tinglovchisiz?</small><div class="wr-badge">${icon('sparkle')}</div><h2 class="wr-h big">${d.kind[0]}</h2><p class="wr-sub">${d.kind[1]}</p>` +
+    `<div class="wr-facts"><span><b>${big(d.plays)}</b>marta ijro</span><span><b>${d.heard}</b>xil qo'shiq</span>${d.hrs >= 0 ? `<span><b>${String(d.hrs).padStart(2, '0')}:00</b>${hourTxt(d.hrs)} ko'p</span>` : `<span><b>${d.favs}</b>sevimli</span>`}</div>` });
+  S1.push({ hue: 255, last: true, html: `<small class="wr-k">Navo ${d.year}</small><h2 class="wr-h big">Rahmat, ajoyib yil bo'ldi!</h2><p class="wr-sub">${big(d.mins)} daqiqa · ${d.heard} xil qo'shiq${art ? ' · ' + esc(art.name) : ''}</p>` +
+    `<div class="wr-acts"><button class="btn btn-primary" data-wr="share">${icon('share')}Kartani ulashish</button>` +
+    (d.songs.length >= 2 ? `<button class="btn btn-ghost" data-wr="pl">${icon('playlist')}Top qo'shiqlar pleylisti</button>` : '') +
+    (top ? `<button class="btn btn-ghost" data-wr="play">${icon('play')}Yil qo'shig'ini ijro etish</button>` : '') + `</div>` });
+  return S1;
+}
+function openWrapped() {
+  const d = WR.data = wrapData();
+  if (!d.plays && d.secs < 60) { toast('Yil yakuni uchun avval biroz musiqa tinglang 🎧'); return; }
+  closeWrapped(true);
+  const slides = wrapSlides(d);
+  const el = WR.el = document.createElement('div');
+  el.id = 'wrapped'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `Navo ${d.year}: yilingiz yakuni`);
+  el.innerHTML = `<div class="wr-bg"><i></i><i></i><i></i></div><div class="wr-bars">${slides.map(() => '<span><i></i></span>').join('')}</div>` +
+    `<button class="icon-btn wr-x" data-wr="close" title="Yopish">${icon('close')}</button>` +
+    slides.map((s, i) => `<section class="wr-slide${s.last ? ' last' : ''}" data-i="${i}" style="--hue:${s.hue}"><div class="wr-in">${s.html}</div></section>`).join('') +
+    `<button class="wr-nav prev" data-wr="prev" aria-label="Oldingi"></button><button class="wr-nav next" data-wr="next" aria-label="Keyingi"></button>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-wr]'); if (!b) return;
+    const a = b.dataset.wr;
+    if (a === 'close') closeWrapped();
+    else if (a === 'next') wrGo(WR.i + 1);
+    else if (a === 'prev') wrGo(WR.i - 1);
+    else if (a === 'share') wrShare();
+    else if (a === 'play') { const t = WR.data.songs[0]; closeWrapped(); if (t) playList([t.id, ...WR.data.songs.slice(1).map(x => x.id)], 0, `Navo ${WR.data.year}`); }
+    else if (a === 'pl') {
+      const name = `Navo ${WR.data.year} · Top`;
+      let p = PL.list.find(x => x.name === name);
+      if (!p) { p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, ids: [], created: Date.now() }; PL.list.push(p); }
+      p.ids = [...new Set([...WR.data.songs.map(t => t.id), ...S.order.filter(id => (S.tracks.get(id).plays || 0) > 0).sort((x, y) => S.tracks.get(y).plays - S.tracks.get(x).plays).slice(0, 25)])];
+      plSave(); renderPlSide(); toast(`"${name}" pleylisti tayyor (${p.ids.length} ta)`);
+    }
+  });
+  // hold to pause, like stories
+  el.addEventListener('pointerdown', e => { if (!e.target.closest('.wr-acts, .wr-x')) wrPause(true); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, () => wrPause(false)));
+  requestAnimationFrame(() => el.classList.add('in'));
+  WR.i = -1; wrGo(0);
+}
+function wrGo(i) {
+  const el = WR.el; if (!el) return;
+  const n = el.querySelectorAll('.wr-slide').length;
+  if (i >= n) { wrPause(true); return; }
+  i = Math.max(0, i);
+  WR.i = i;
+  el.querySelectorAll('.wr-slide').forEach((s, k) => s.classList.toggle('on', k === i));
+  el.style.setProperty('--hue', el.querySelectorAll('.wr-slide')[i].style.getPropertyValue('--hue'));
+  el.querySelectorAll('.wr-bars span').forEach((b, k) => {
+    const bar = b.firstElementChild; stopAnims(bar);
+    b.classList.toggle('done', k < i);
+    if (k === i && i < n - 1) { WR.anim = bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: WR.dur, easing: 'linear', fill: 'forwards' }); WR.anim.onfinish = () => { if (WR.i === i) wrGo(i + 1); }; }
+    else if (k === i) b.classList.add('done');
+  });
+}
+function wrPause(on) { if (WR.anim && WR.anim.playState !== 'finished') { if (on) WR.anim.pause(); else WR.anim.play(); } }
+function closeWrapped(now) {
+  const el = WR.el; if (!el) return;
+  WR.el = null; if (WR.anim) WR.anim.onfinish = null;
+  if (now) { el.remove(); return; }
+  el.classList.remove('in'); setTimeout(() => el.remove(), 380);
+}
+async function wrShare() {
+  const d = WR.data; if (!d) return;
+  toast('Karta tayyorlanmoqda…', true);
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  try { await document.fonts.load('800 80px Manrope'); } catch { /* */ }
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#5b3df5'); bg.addColorStop(.55, '#2a1a8a'); bg.addColorStop(1, '#0d0726');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // Echo arches, huge and faint, behind everything
+  g.save(); g.globalAlpha = .12; g.strokeStyle = '#fff'; g.lineCap = 'round';
+  g.lineWidth = 120; g.beginPath(); g.moveTo(140, H + 40); g.lineTo(140, 900); g.arc(540, 900, 400, Math.PI, 0); g.lineTo(940, H + 40); g.stroke();
+  g.lineWidth = 80; g.beginPath(); g.moveTo(360, H + 40); g.lineTo(360, 980); g.arc(540, 980, 180, Math.PI, 0); g.lineTo(720, H + 40); g.stroke();
+  g.restore();
+  const X = 90; g.textAlign = 'left';
+  try { const logo = await loadImage('img/logo.svg'); g.drawImage(logo, X, 110, 96, 96); } catch { /* */ }
+  g.fillStyle = '#fff'; g.font = '800 46px Manrope'; g.fillText('Navo', X + 120, 172);
+  g.font = '800 260px Manrope'; g.fillText(String(d.year), X - 10, 470);
+  g.font = '600 46px Manrope'; g.fillStyle = 'rgba(255,255,255,.78)'; g.fillText('yilingiz musiqada', X, 545);
+  const stat = (x, v, l) => { g.fillStyle = '#fff'; g.font = '800 110px Manrope'; g.fillText(v, x, 735); g.font = '600 38px Manrope'; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillText(l, x, 792); };
+  stat(X, d.mins.toLocaleString('ru-RU'), 'daqiqa tinglangan');
+  stat(620, String(d.heard), 'xil qo\'shiq');
+  if (d.artists[0]) { g.fillStyle = 'rgba(255,255,255,.72)'; g.font = '600 38px Manrope'; g.fillText('Yilning ijrochisi', X, 900); g.fillStyle = '#fff'; g.font = '800 76px Manrope'; g.fillText(wrapLines(g, d.artists[0].name, W - 2 * X, 1)[0], X, 980); }
+  g.fillStyle = 'rgba(255,255,255,.72)'; g.font = '600 38px Manrope'; g.fillText('Top qo\'shiqlar', X, 1100);
+  let y = 1135;
+  for (let i = 0; i < d.songs.length; i++) {
+    const t = d.songs[i];
+    g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(X - 14, y - 10, W - 2 * X + 28, 124, 26); g.fill();
+    g.fillStyle = '#c9bcff'; g.font = '800 44px Manrope'; g.fillText(String(i + 1), X + 8, y + 68);
+    try { const im = await loadImage(thumbFor(t)); g.save(); g.beginPath(); g.roundRect(X + 56, y, 104, 104, 20); g.clip(); g.drawImage(im, X + 56, y, 104, 104); g.restore(); } catch { /* */ }
+    g.fillStyle = '#fff'; g.font = '700 46px Manrope'; g.fillText(wrapLines(g, t.title, W - X * 2 - 200, 1)[0], X + 186, y + 50);
+    g.fillStyle = 'rgba(255,255,255,.65)'; g.font = '600 34px Manrope'; g.fillText(wrapLines(g, `${artistOf(t)} · ${t.plays} marta`, W - X * 2 - 200, 1)[0], X + 186, y + 94);
+    y += 140;
+  }
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 30px Manrope'; g.fillText(`Siz — ${d.kind[0]}`, X, H - 70);
+  hideToast(0);
+  $('#shareImg').src = c.toDataURL('image/png'); $('#shareImg').dataset.name = `Navo ${d.year}`;
+  $('#shareSend').classList.toggle('hidden', IS_DESKTOP);
+  $('#shareModal').classList.remove('hidden');
 }
 
 /* ---------- context menu ---------- */
@@ -3114,6 +3423,7 @@ function openMenu(id, x, y) {
     `<button data-m="play">${icon('play')}Ijro etish</button>` +
     `<button data-m="next">${icon('play-next')}Keyingi bo'lib ijro etish</button>` +
     `<button data-m="queue">${icon('queue')}Navbatga qo'shish</button>` +
+    `<button data-m="radio">${icon('radio')}Qo'shiq radiosi</button>` +
     `<button data-m="pl">${icon('playlist')}Pleylistga qo'shish</button>` +
     (S.view.startsWith('pl:') ? `<button data-m="plrm">${icon('trash')}Pleylistdan olib tashlash</button>` : '') +
     `<button data-m="fav">${icon(t.fav ? 'heart-fill' : 'heart')}${t.fav ? 'Sevimlilardan olib tashlash' : 'Sevimlilarga qo\'shish'}</button>` +
@@ -3133,6 +3443,7 @@ function openMenu(id, x, y) {
     if (a === 'play') { const i = S.visible.indexOf(id); playList(S.visible, Math.max(0, i)); }
     else if (a === 'next') playNext(id);
     else if (a === 'queue') addToQueue(id);
+    else if (a === 'radio') startRadio(id);
     else if (a === 'pl') plPickFor([id], x, y);
     else if (a === 'plrm') plRemove(S.view.slice(3), id);
     else if (a === 'fav') toggleFav(id);
@@ -4033,6 +4344,10 @@ function bind() {
           r.left, r.bottom + 8, m => (m === 'pl' ? plCreate() : m === 'files' ? addFiles() : m === 'folder' ? addFolder() : addWatchFolder()));
         break; }
       case 'share-card': openShareCard(); break;
+      case 'save-queue': saveQueueAsPl(); break;
+      case 'wrapped': openWrapped(); break;
+      case 'ab': abPress(); break;
+      case 'radio-now': if (S.currentId) startRadio(S.currentId); break;
       case 'pl-play': if (S.visible.length) { if (S.shuffle) toggleShuffle(); playList(S.visible, 0); } break;
       case 'pl-shuffle': if (S.visible.length) { if (!S.shuffle) { S.shuffle = true; syncModes(); } playList(S.visible, Math.floor(Math.random() * S.visible.length)); } break;
       case 'pl-rename': plRename(S.view.slice(3)); break;
@@ -4094,7 +4409,7 @@ function bind() {
     openMenu(row.dataset.id, e.clientX, e.clientY);
   });
   // effect style (auto-detected or chosen)
-  $('#stylePresets').innerHTML = [['auto', 'Avto'], ['calm', 'Sokin'], ['rap', 'Rep'], ['phonk', 'Phonk'], ['electro', 'Elektron'], ['pop', 'Pop']]
+  $('#stylePresets').innerHTML = [['auto', 'Avto'], ['calm', 'Sokin'], ['rap', 'Rep'], ['phonk', 'Phonk'], ['electro', 'Elektron'], ['pop', 'Pop'], ['glitch', 'Glitch'], ['cosmic', 'Kosmik']]
     .map(([k, l]) => `<button class="preset" data-style="${k}">${l}</button>`).join('');
   $('#stylePresets').addEventListener('click', e => {
     const b = e.target.closest('[data-style]');
@@ -4102,6 +4417,18 @@ function bind() {
     S.fxStyle = b.dataset.style; applyStyle(); persist();
     toast(S.fxStyle === 'auto' ? 'Uslub avtomatik aniqlanadi' : `Effekt uslubi: ${FX_STYLES[S.fxStyle].label}`);
   });
+  // which bass visuals are on: one chip each
+  const vfxBox = $('#vfxPick');
+  const syncVfx = () => { vfxBox.querySelectorAll('[data-vfx]').forEach(b => b.classList.toggle('active', vfxOn(b.dataset.vfx)));
+    const n = VFX.filter(([k]) => vfxOn(k)).length; $('#vfxState').textContent = n === VFX.length ? 'Hammasi yoqiq' : n ? `${n} ta yoqiq` : 'Hammasi o\'chiq'; };
+  vfxBox.innerHTML = VFX.map(([k, l]) => `<button class="preset" data-vfx="${k}">${l}</button>`).join('');
+  vfxBox.addEventListener('click', e => {
+    const b = e.target.closest('[data-vfx]'); if (!b) return;
+    const off = new Set(S.vfxOff || []), k = b.dataset.vfx;
+    if (off.has(k)) off.delete(k); else off.add(k);
+    S.vfxOff = [...off]; syncVfx(); persist();
+  });
+  syncVfx();
 
   // audio effects panel
   $('#fxPresets').innerHTML = Object.keys(FX_PRESETS).map(n => `<button class="preset" data-fx="${n}">${n}</button>`).join('');
@@ -4271,6 +4598,7 @@ function bind() {
       if (e.key === 'Escape') { e.target.blur(); if (!$('#editModal').classList.contains('hidden')) closeEdit(); closeLyEdit(); }
       return;
     }
+    if (WR.el && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === ' ')) { e.preventDefault(); wrGo(WR.i + (e.key === 'ArrowLeft' ? -1 : 1)); return; }
     if (e.key === ' ' || e.code === 'MediaPlayPause') { e.preventDefault(); toggle(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); e.ctrlKey ? next() : seekTo(audio.currentTime + 5); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); e.ctrlKey ? prev() : seekTo(audio.currentTime - 5); }
@@ -4281,7 +4609,7 @@ function bind() {
     else if (e.key.toLowerCase() === 'b' && (e.ctrlKey || e.metaKey) && IS_DESKTOP) { e.preventDefault(); setCompact(!S.compact); }
     else if (e.key.toLowerCase() === 'm' && (e.ctrlKey || e.metaKey) && e.shiftKey && IS_DESKTOP) { e.preventDefault(); setMini(!miniOn); }
     else if (e.key === '?' && IS_DESKTOP) { $('#keysModal').classList.contains('hidden') ? openKeys() : closeKeys(); }
-    else if (e.key === 'Escape') { if (!$('#shareModal').classList.contains('hidden')) closeShare(); else if (!$('#plModal').classList.contains('hidden')) $('#plCancel').click(); else if (!$('#editModal').classList.contains('hidden')) closeEdit(); else if (!$('#keysModal').classList.contains('hidden')) closeKeys(); else if (!$('#newsModal').classList.contains('hidden')) $('#newsModal').classList.add('hidden'); else if (miniOn) setMini(false); else { closeMenu(); closeFull(); } }
+    else if (e.key === 'Escape') { if (!$('#shareModal').classList.contains('hidden')) closeShare(); else if (WR.el) closeWrapped(); else if (!$('#plModal').classList.contains('hidden')) $('#plCancel').click(); else if (!$('#editModal').classList.contains('hidden')) closeEdit(); else if (!$('#keysModal').classList.contains('hidden')) closeKeys(); else if (!$('#newsModal').classList.contains('hidden')) $('#newsModal').classList.add('hidden'); else if (miniOn) setMini(false); else { closeMenu(); closeFull(); } }
     else if (e.key.toLowerCase() === 'l' && S.currentId) { if (!$('#fullPlayer').classList.contains('open')) openFull(); toggleLyrics(); }
   });
 
@@ -4432,17 +4760,15 @@ async function boot() {
   moveTabPill();
   const sp = $('#splash');
   if (sp) {
-    // leave once the logo has drawn itself and its rings have sounded (or at once with reduced motion)
-    let gone = false;
-    const leave = () => {
-      if (gone) return; gone = true;
+    // The intro plays on the GPU, so it is smooth even while we load. Keep it up until it has
+    // finished (~1.2 s after start) or until the app is ready, whichever is later; with
+    // "reduced motion" leave at once. Two frames first, so the fade starts on a painted app.
+    const leave = () => requestAnimationFrame(() => requestAnimationFrame(() => {
       sp.classList.add('out');
-        setTimeout(() => sp.remove(), 800);
-    };
-    const ring = $('.sp-ring.r2', sp);
-    const running = ring && ring.getAnimations().length && S.anim !== false;
-    if (!running) leave();
-    else { ring.addEventListener('animationend', () => setTimeout(leave, 220), { once: true }); setTimeout(leave, 2600); }
+      setTimeout(() => sp.remove(), 800);
+    }));
+    const wait = S.anim === false ? 0 : Math.max(0, 1250 - performance.now());
+    setTimeout(leave, wait);
   }
 
   const CapApp = window.capacitorApp && window.capacitorApp.App;
@@ -4462,6 +4788,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();

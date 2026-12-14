@@ -51,7 +51,7 @@
       const mainSz = size[MAIN[1]], sub = $('#mainDlSub');
       if (mainSz && !/tez orada/.test(sub.textContent)) sub.textContent = sub.textContent.replace(/\d+\s*MB/, mainSz);
       // first line of the release notes is the headline of what is new
-      const first = String(j.body || '').split('\n').map(l => l.replace(/^[-*•]\s*/, '').trim()).find(l => l.length > 12);
+      const first = String(j.body || '').split('\n').map(l => l.replace(/^[-*•]\s*/, '').replace(/\*\*|__|`/g, '').trim()).find(l => l.length > 12);
       if (first) $('#newsTxt').textContent = first.length > 92 ? first.slice(0, 90).replace(/\s+\S*$/, '') + '…' : first;
     })
     .catch(() => {});
@@ -107,7 +107,7 @@
     if (document.body.dataset.tone !== tone) {
       document.body.dataset.tone = tone;
       const meta = $('meta[name="theme-color"]');
-      if (meta) meta.content = { pink: '#ff2e6e', violet: '#6d4dff', night: '#0c0a1a', orange: '#ff6a2b' }[tone];
+      if (meta) meta.content = { echo: '#5b3df5', lilac: '#7b5cff', night: '#0c0a1a', indigo: '#2a1a8a' }[tone];
     }
   };
 
