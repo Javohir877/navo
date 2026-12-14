@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Navo mark: the letter N drawn as one sound wave, with the note travelling outward -->
+<!-- Navo "Echo" mark: two nested arches, a lowercase n and a sound spreading outward -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="64"
     android:viewportHeight="64">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="8" android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M12,48V17c10,0 9,14.5 17,14.5S36,48 45,48V17"/>
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M51.5,21.5a9,9 0 0,1 0,10.5"/>
-    <path android:strokeColor="#B3FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M56.5,17.5a15,15 0 0,1 0,18.5"/>
+        android:pathData="M12,52V32a20,20 0 0,1 40,0v20"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M24,52V33a8,8 0 0,1 16,0v19"/>
 </vector>

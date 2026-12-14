@@ -162,6 +162,10 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.3.8': [
+    "Yangi logo: ikki arka — «n» harfi va tarqalayotgan ovoz",
+    "Ilova belgisi, ochilish ekrani va bildirishnoma belgisi ham yangilandi",
+  ],
   '1.3.7': [
     "To'liq pleyerdagi to'lqinni bosing yoki suring — qo'shiq o'sha joyga o'tadi",
     "Bitta xato endi effektlar, vaqt va surish chizig'ini to'xtatib qo'ymaydi",
@@ -294,7 +298,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.7';
+  return appVer || '1.3.8';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';

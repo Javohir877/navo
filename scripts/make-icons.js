@@ -7,14 +7,18 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const svg = fs.readFileSync(path.join(root, 'www', 'img', 'logo.svg'), 'utf8');
 
-// Adaptive-icon foreground: just the white bars, centred in the 66% safe zone.
-const fgSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><g transform="translate(22 22)"><g fill="#fff"><rect x="11.5" y="26" width="5" height="12" rx="2.5"/><rect x="20.5" y="18" width="5" height="28" rx="2.5"/><rect x="29.5" y="11" width="5" height="42" rx="2.5"/><rect x="38.5" y="20" width="5" height="24" rx="2.5"/><rect x="47.5" y="27" width="5" height="10" rx="2.5"/></g></g></svg>`;
-const bgSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a6bff"/><stop offset=".55" stop-color="#ff5fa2"/><stop offset="1" stop-color="#ffb35c"/></linearGradient></defs><rect width="108" height="108" fill="url(#lg)"/></svg>`;
-const roundSvg = svg.replace('rx="18" fill="url(#lg)"', 'rx="32" fill="url(#lg)"').replace('rx="18" fill="url(#sh)"', 'rx="32" fill="url(#sh)"');
+// Adaptive-icon foreground: the two "Echo" arches, centred well inside the 66% safe zone.
+const arches = '<g fill="none" stroke-linecap="round"><path d="M15 48V32a17 17 0 0 1 34 0v16" stroke="#fff" stroke-width="7"/><path d="M25 48V33a7 7 0 0 1 14 0v15" stroke="#c9bcff" stroke-width="5"/></g>';
+const fgSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><g transform="translate(54 54) scale(1.1) translate(-32 -31.5)">${arches}</g></svg>`;
+const bgSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b5cff"/><stop offset="1" stop-color="#2a1a8a"/></linearGradient></defs><rect width="108" height="108" fill="url(#lg)"/></svg>`;
+// round launcher: circle, with the arches a little smaller so they clear the edge
+const roundSvg = svg.replace('rx="15"', 'rx="32"').replace('<g fill="none"', '<g transform="translate(32 32) scale(.84) translate(-32 -31.5)" fill="none"');
+if (roundSvg === svg) throw new Error('logo.svg changed shape: update the round-icon rule');
 
 const jobs = [
   { svg, size: 512, out: 'build/icon.png' },
   { svg, size: 256, out: 'build/icon-256.png' },
+  { svg, size: 256, out: 'docs/img/icon.png' },
 ];
 // Taskbar thumbnail buttons (white glyphs)
 const glyph = d => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#fff" d="${d}"/></svg>`;

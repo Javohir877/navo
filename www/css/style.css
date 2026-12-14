@@ -1188,9 +1188,10 @@ kbd { display: inline-grid; place-items: center; min-width: 30px; height: 28px; 
 
 /* splash: the logo draws itself — one wave, bass to treble — then the note rings out */
 .sp-mark { width: 118px; height: 118px; overflow: visible; }
-.sp-line, .sp-glow { fill: none; stroke: url(#spw); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: spDraw .95s cubic-bezier(.65, 0, .35, 1) .1s forwards; }
-.sp-line { stroke-width: 6.2; }
-.sp-glow { stroke-width: 8; opacity: .6; }
+.sp-line, .sp-glow { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: spDraw .95s cubic-bezier(.65, 0, .35, 1) .1s forwards; }
+.sp-line { stroke-width: 7; }
+.sp-line.sp-in { stroke: #c9bcff; stroke-width: 5; animation-delay: .5s; }
+.sp-glow { stroke: #7b5cff; stroke-width: 10; opacity: .7; }
 .sp-ring { fill: none; stroke: #5fdcff; stroke-linecap: round; opacity: 0; transform-origin: 47px 27px; animation: spRing .7s var(--spring) forwards; }
 .sp-ring.r1 { stroke-width: 2.6; animation-delay: .95s; }
 .sp-ring.r2 { stroke-width: 2.2; animation-delay: 1.08s; --o: .45; }
