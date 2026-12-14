@@ -1922,3 +1922,13 @@ html.t-light {
 .no-anim .wr-bg i, .no-anim .wr-slide.on .wr-in > *, .no-anim .wr-slide.on .wr-m i, .no-anim .wr-slide.on .wr-row { animation: none; }
 /* seven tools fit on one row on a phone */
 @media (max-width: 480px) { .fp-tools { gap: 2px; flex-wrap: nowrap; } .fp-tool { padding: 0 10px; } }
+/* the intro waits (first frame held) until the window really shows frames — see introGo in app.js */
+#splash:not(.go) .sp-mark > *, #splash:not(.go) .sp-word b { animation-play-state: paused; }
+/* Qora / Oq themes: the panels are solid, so bass waves drawn behind them were invisible
+   (only a thin sliver showed between panels). Draw them over the panels instead, blended so
+   text stays readable. Below the full player (60) and menus, never catching clicks. */
+.t-dark #fxLayer { z-index: 50 !important; mix-blend-mode: screen; opacity: .85; }
+.t-light #fxLayer { z-index: 50 !important; mix-blend-mode: multiply; opacity: .6; }
+/* a squeezed search box drops the Ctrl K hint instead of cutting its own placeholder */
+.search { container-type: inline-size; }
+@container (max-width: 200px) { .search-kbd { display: none; } }

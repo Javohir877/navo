@@ -3,6 +3,20 @@
    ============================================================ */
 (() => {
 'use strict';
+/* Intro start gate. On some PCs the window is on screen ~1 s before the GPU actually shows
+   frames, so a CSS intro played from page load was already over when it became visible (a black
+   window, then a jump). Start it only once frames arrive steadily (4 in a row under 34 ms). */
+const introGo = new Promise(res => {
+  const sp = document.getElementById('splash');
+  if (!sp) { res(); return; }
+  const t0 = performance.now();
+  let last = 0, good = 0;
+  const f = t => {
+    good = last && t - last < 34 ? good + 1 : 0; last = t;
+    if (good >= 4 || t - t0 > 2500) { sp.classList.add('go'); res(); } else requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+});
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -172,7 +186,8 @@ const NEWS = {
     "Qo'shiq radiosi: istalgan qo'shiqdan unga o'xshashlar miksi (⋯ menyu yoki to'liq pleyer)",
     "A–B takrorlash: qo'shiqning yoqqan qismini qayta-qayta aylantiring",
     "Navbatni bir bosishda pleylist qilib saqlash",
-    "Ochilish ekrani endi qotmaydi; sayt yangi logoga moslandi",
+    "Ochilish ekrani endi qotmaydi — logo oyna haqiqatan chiza boshlagandan keyin o'ynaydi; sayt yangi logoga moslandi",
+    "Qora va Oq mavzularda bass to'lqinlari endi panellar ustida ko'rinadi",
   ],
   '1.3.8': [
     "Yangi logo: ikki arka — «n» harfi va tarqalayotgan ovoz",
@@ -4714,8 +4729,21 @@ function applyLite() {
   if (S.liteOn) { fpArtEl.style.transform = ''; }
 }
 
+// The intro is drawn by the GPU, but each frame still needs the main thread now and then.
+// Startup work (reading the library, building the home page) takes a few 150–250 ms bursts,
+// which made the logo stutter. So: let the intro finish first, then load under the finished,
+// still logo — nothing is moving then, so nothing can stutter.
+async function introWait() {
+  const sp = $('#splash');
+  if (!sp || S.anim === false) return;
+  await introGo;
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const an = sp.getAnimations({ subtree: true }).filter(a => { try { return isFinite(a.effect.getComputedTiming().endTime); } catch { return false; } });
+  await Promise.race([Promise.all(an.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 1600))]);
+}
 async function boot() {
   loadSettings();
+  await introWait();
   // Weak or software-only GPU -> start in lite mode automatically (user can override).
   if (IS_DESKTOP && NAVO.gpuInfo) { try { S.autoLite = !(await NAVO.gpuInfo()).accelerated; } catch { /* */ } }
   else if (!IS_DESKTOP) S.autoLite = (navigator.deviceMemory || 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2;
@@ -4763,10 +4791,12 @@ async function boot() {
     // The intro plays on the GPU, so it is smooth even while we load. Keep it up until it has
     // finished (~1.2 s after start) or until the app is ready, whichever is later; with
     // "reduced motion" leave at once. Two frames first, so the fade starts on a painted app.
-    const leave = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    // wait for a quiet moment first, so the fade is not cut by the last bits of startup work
+    const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 700 }) : setTimeout(f, 60));
+    const leave = () => idle(() => requestAnimationFrame(() => requestAnimationFrame(() => {
       sp.classList.add('out');
       setTimeout(() => sp.remove(), 800);
-    }));
+    })));
     const wait = S.anim === false ? 0 : Math.max(0, 1250 - performance.now());
     setTimeout(leave, wait);
   }
