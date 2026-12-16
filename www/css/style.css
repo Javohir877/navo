@@ -1932,3 +1932,113 @@ html.t-light {
 /* a squeezed search box drops the Ctrl K hint instead of cutting its own placeholder */
 .search { container-type: inline-size; }
 @container (max-width: 200px) { .search-kbd { display: none; } }
+
+/* ---------- "Sahna" full-player look (toggle: the picture button top-right) ----------
+   A neon "room" like a phonk visualizer video: pink-crimson haze, grid floor and ceiling running
+   towards a vanishing point, fog curtains, glowing embers (sharp + blurred), a square cover with a
+   floor reflection, a big glowing title, thin spaced artist name, a heartbeat line, a corner mark.
+   The controls dock at the bottom and hide after 3 s without the mouse, leaving the clean picture.
+   Everything animated uses transform/opacity only. */
+#fullPlayer { --st: 255, 58, 128; }
+#fullPlayer.stage { --accent-rgb: 255, 58, 128; --accent: #ff3a80; --c1: #ff3a80; --c2: #ff7aa8; }
+.fp-style-btn.on { color: rgb(var(--st)); }
+.fp-stage { display: none; position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background: radial-gradient(ellipse 60% 55% at 62% 46%, #8a2147 0%, #5a1230 32%, #2c0718 68%, #12020a 100%); }
+#fullPlayer.stage .fp-stage { display: block; }
+#fullPlayer.stage .fp-bg, #fullPlayer.stage .fp-rays, #fullPlayer.stage .fp-glow, #fullPlayer.stage #fpViz { display: none; }
+/* grid floor and ceiling */
+.st-floor, .st-ceil { position: absolute; left: -80%; width: 260%; height: 62%; overflow: hidden; }
+.st-floor { bottom: 0; transform-origin: 50% 100%; transform: perspective(560px) rotateX(58deg);
+  -webkit-mask: linear-gradient(180deg, transparent 0%, rgba(0,0,0,.4) 30%, #000 75%); mask: linear-gradient(180deg, transparent 0%, rgba(0,0,0,.4) 30%, #000 75%); }
+.st-ceil { top: 0; transform-origin: 50% 0; transform: perspective(560px) rotateX(-58deg); opacity: .5; height: 50%;
+  -webkit-mask: linear-gradient(0deg, transparent 0%, rgba(0,0,0,.4) 30%, #000 80%); mask: linear-gradient(0deg, transparent 0%, rgba(0,0,0,.4) 30%, #000 80%); }
+.st-floor i, .st-ceil i { position: absolute; left: 0; right: 0; top: -90px; bottom: -90px;
+  background-image: linear-gradient(rgba(var(--st), .8) 2px, transparent 2px), linear-gradient(90deg, rgba(var(--st), .6) 2px, transparent 2px);
+  background-size: 90px 90px; will-change: transform; }
+.st-floor i { animation: stFloor .95s linear infinite; }
+.st-ceil i { animation: stCeil .95s linear infinite; }
+@keyframes stFloor { from { transform: translateY(0); } to { transform: translateY(90px); } }
+@keyframes stCeil { from { transform: translateY(0); } to { transform: translateY(-90px); } }
+/* fog curtains: soft vertical streaks hanging in the haze */
+.st-fog { position: absolute; left: -10%; right: -10%; top: 18%; bottom: 0; opacity: .55; will-change: transform;
+  background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 3%, rgba(20,0,8,.35) 3.6%, rgba(0,0,0,0) 5.5%, rgba(255,90,150,.07) 7%, rgba(0,0,0,0) 8.4%, rgba(0,0,0,0) 11%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 1.7%, rgba(255,120,170,.05) 2%, rgba(0,0,0,0) 2.6%);
+  -webkit-mask: linear-gradient(180deg, transparent, #000 35%, #000 75%, transparent); mask: linear-gradient(180deg, transparent, #000 35%, #000 75%, transparent);
+  animation: stFog 9s ease-in-out infinite alternate; }
+@keyframes stFog { to { transform: translateX(4%); } }
+/* embers: three sheets scrolling up at different speeds (parallax); each sheet is 200% tall
+   and holds its embers twice, so moving it by half loops seamlessly */
+.st-embers { position: absolute; inset: 0; overflow: hidden; }
+.st-el { position: absolute; left: 0; right: 0; top: 0; height: 200%; animation: stRise linear infinite; will-change: transform; }
+@keyframes stRise { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.st-el i { position: absolute; width: var(--s); height: calc(var(--s) * 2.6); border-radius: 50%;
+  background: radial-gradient(closest-side, #ffd0e0, rgb(255, 70, 130) 55%, rgba(255, 40, 110, 0)); }
+.st-el i.b { height: calc(var(--s) * 1.4); background: radial-gradient(closest-side, rgba(255, 90, 140, .75), rgba(255, 40, 110, 0)); }
+.st-vig { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 72% at 55% 48%, transparent 50%, rgba(8, 0, 4, .82)); }
+.st-mark { position: absolute; right: 32px; bottom: 26px; display: flex; align-items: center; gap: 8px; color: rgba(255, 255, 255, .78); font-weight: 800; font-size: 15px; letter-spacing: .08em; opacity: 0; transition: opacity .6s; }
+.st-mark img { width: 22px; height: 22px; border-radius: 6px; opacity: .9; }
+#fullPlayer.stage.st-idle .st-mark { opacity: 1; }
+/* cover: hard square, faint pink glow, reflection on the floor */
+#fullPlayer.stage .fp-art { border-radius: 0; box-shadow: 0 0 70px -10px rgba(var(--st), .55), 0 40px 80px -30px rgba(0, 0, 0, .9); }
+/* the floor reflection is a separate, still copy of the cover. (-webkit-box-reflect re-rendered the
+   cover every frame as it pulses with the bass: that alone halved the frame rate.) */
+.st-refl { display: none; }
+#fullPlayer.stage .st-refl { display: block; position: absolute; left: 0; top: calc(100% + 3px); width: 100%; aspect-ratio: 1; object-fit: cover; pointer-events: none;
+  transform: scaleY(-1); opacity: .16; -webkit-mask: linear-gradient(0deg, #000, transparent 32%); mask: linear-gradient(0deg, #000, transparent 32%); }
+#fullPlayer.stage .fp-art-wrap .boom-ring, #fullPlayer.stage .fp-art-wrap .rgb-split, #fullPlayer.stage .fp-clip { border-radius: 0; }
+/* text: big glowing title, thin spaced artist */
+#fullPlayer.stage .fp-titles { justify-content: center; position: relative; width: 100%; }
+#fullPlayer.stage .fp-tt { text-align: center; min-width: 0; overflow: visible; }
+#fullPlayer.stage .fp-tt h2 { font-size: clamp(34px, 4.6vw, 80px); line-height: 1.04; font-weight: 800; letter-spacing: -.01em; text-transform: uppercase;
+  color: #f9d2e2; text-shadow: 0 0 26px rgba(var(--st), .55), 0 0 2px rgba(255, 220, 235, .6); white-space: normal; overflow: visible; display: block; padding: 4px 0; }
+#fullPlayer.stage .fp-tt .cur-artist { margin-top: 14px; font-size: clamp(18px, 2.1vw, 36px); font-weight: 300; letter-spacing: .06em; text-transform: uppercase; color: #f4dde6; white-space: normal; }
+#fullPlayer.stage .fp-titles .fp-edit, #fullPlayer.stage .fp-titles .fav-btn { opacity: .6; }
+.st-pulse { display: none; width: 100%; height: 100px; }
+#fullPlayer.stage .st-pulse { display: block; }
+.fp-stage .st-floor, .fp-stage .st-ceil { display: block; }
+/* desktop: the picture layout + a hiding control dock */
+@media (min-width: 900px) {
+  #fullPlayer.stage .fp-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 7vw; align-items: center; max-width: 1400px; padding-bottom: 150px; }
+  #fullPlayer.stage .fp-info { display: contents; }
+  #fullPlayer.stage .fp-art-wrap, #fullPlayer.stage .lyrics { grid-column: 1; grid-row: 1 / 5; justify-self: end; }
+  #fullPlayer.stage .fp-art { width: min(34vw, 58vh, 560px); }
+  #fullPlayer.stage .fp-titles { grid-column: 2; grid-row: 2; }
+  #fullPlayer.stage .fp-titles .fp-edit, #fullPlayer.stage .fp-titles .fav-btn { position: absolute; top: -46px; }
+  #fullPlayer.stage .fp-titles .fp-edit { right: 44px; } #fullPlayer.stage .fp-titles .fav-btn { right: 0; }
+  #fullPlayer.stage .st-pulse { grid-column: 2; grid-row: 3; width: 78%; justify-self: center; margin-top: 26px; }
+  /* dock: seek bar, controls, volume, tools over the bottom of the floor */
+  #fullPlayer.stage .seek-row.big { position: absolute; left: 50%; bottom: 92px; width: min(920px, 84vw); transform: translateX(-50%); }
+  #fullPlayer.stage .controls.big { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%) scale(.8); transform-origin: 50% 100%; width: auto; gap: 22px; }
+  #fullPlayer.stage .fp-vol { position: absolute; right: 0; bottom: 30px; width: 220px; }
+  #fullPlayer.stage .fp-tools { position: absolute; left: 0; bottom: 26px; margin: 0; flex-wrap: nowrap; }
+  #fullPlayer.stage .fp-tools .fp-tool span:not(.badge) { display: none; }
+  #fullPlayer.stage .fp-tools .fp-tool { padding: 0 11px; }
+  #fullPlayer.stage :is(.fp-top, .seek-row.big, .controls.big, .fp-vol, .fp-tools, .fp-edit, .fav-btn) { transition: opacity .45s ease; }
+  #fullPlayer.stage.st-idle :is(.fp-top, .seek-row.big, .controls.big, .fp-vol, .fp-tools, .fp-edit, .fav-btn) { opacity: 0 !important; pointer-events: none; }
+  #fullPlayer.stage.st-idle { cursor: none; }
+}
+@media (max-width: 899px) {
+  #fullPlayer.stage .st-pulse { height: 64px; } #fullPlayer.stage .fp-tt h2 { font-size: clamp(24px, 7.6vw, 32px); } #fullPlayer.stage .st-mark { display: none; }
+  /* the heartbeat line adds height: keep the cover small enough that nothing slides under the top bar */
+  #fullPlayer.stage .fp-art { width: min(80vw, calc(100dvh - 520px), 460px); min-width: 180px; }
+  /* edit / heart sit above the title's right end, so the title and artist share one centre line */
+  #fullPlayer.stage .fp-titles { margin-top: 38px; }
+  #fullPlayer.stage .fp-titles .fp-edit, #fullPlayer.stage .fp-titles .fav-btn { position: absolute; top: -40px; }
+  #fullPlayer.stage .fp-titles .fp-edit { right: 40px; } #fullPlayer.stage .fp-titles .fav-btn { right: 0; }
+}
+.no-anim #fullPlayer.stage :is(.st-floor i, .st-ceil i, .st-fog, .st-el) { animation: none; }
+.no-anim #fullPlayer.stage .st-embers { display: none; }
+/* the main window's purple edge glow would tint the stage's corners */
+html.stage-open #edgeGlow { display: none; }   /* a class, not :has() — :has() re-checked the whole page every frame */
+
+/* Sahna, motion + performance:
+   - a gentle sway on the cover, title and line (independent translate/rotate: GPU, no JS per frame)
+   - every moving layer isolated (contain) so its repaint never spreads
+   - all stage animations stop while the full player is closed */
+@keyframes stSway { 0% { translate: 0 0; rotate: 0deg; } 23% { translate: .9px -.6px; rotate: .07deg; } 51% { translate: -.7px .8px; rotate: -.06deg; } 77% { translate: .6px .5px; rotate: .04deg; } 100% { translate: 0 0; rotate: 0deg; } }
+#fullPlayer.stage :is(.fp-art-wrap, .fp-titles, #fpPulse) { animation: stSway 2.6s ease-in-out infinite; }
+#fullPlayer.stage .fp-titles { animation-delay: -.9s; } #fullPlayer.stage #fpPulse { animation-delay: -1.7s; }
+.fp-stage, .st-floor, .st-ceil, .st-embers, .st-fog { contain: strict; }
+#fullPlayer:not(.open) :is(.st-floor i, .st-ceil i, .st-fog, .st-el, .fp-art-wrap, .fp-titles, #fpPulse) { animation-play-state: paused; }
+.no-anim #fullPlayer.stage :is(.fp-art-wrap, .fp-titles, #fpPulse) { animation: none; }

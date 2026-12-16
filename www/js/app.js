@@ -6,6 +6,11 @@
 /* Intro start gate. On some PCs the window is on screen ~1 s before the GPU actually shows
    frames, so a CSS intro played from page load was already over when it became visible (a black
    window, then a jump). Start it only once frames arrive steadily (4 in a row under 34 ms). */
+// Files opened while the app is still starting (the intro holds startup back ~1–2 s) wait here
+// and are opened once the library has loaded, instead of being lost.
+const earlyPaths = [];
+let openPathsCb = null;
+if (window.navo && window.navo.onOpenPaths) window.navo.onOpenPaths(p => { if (openPathsCb) openPathsCb(p); else earlyPaths.push(p); });
 const introGo = new Promise(res => {
   const sp = document.getElementById('splash');
   if (!sp) { res(); return; }
@@ -123,6 +128,7 @@ const S = {
   lite: null, theme: null, viz: true, bass: true, netCovers: true, compact: false,
   fx: { speed: 1, reverb: 0, d8: false, preset: 'Oddiy' },
   fxStyle: 'auto',
+  fpStyle: 'classic',
   vfxOff: [],
   fade: 0,
   norm: true,
@@ -145,6 +151,7 @@ function loadSettings() {
       lite: typeof s.lite === 'boolean' ? s.lite : null, theme: ['glass', 'dark', 'light'].includes(s.theme) ? s.theme : null, viz: s.viz !== false, bass: s.bass !== false, netCovers: s.netCovers !== false,
       fx: s.fx && typeof s.fx.speed === 'number' ? s.fx : { speed: 1, reverb: 0, d8: false, preset: 'Oddiy' },
       fxStyle: s.fxStyle || 'auto',
+      fpStyle: s.fpStyle === 'stage' ? 'stage' : 'classic',
       vfxOff: Array.isArray(s.vfxOff) ? s.vfxOff : [],
       fade: typeof s.fade === 'number' ? s.fade : 0,
       norm: s.norm !== false,
@@ -178,6 +185,15 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.4.0': [
+    "Yangi «Sahna» ko'rinishi: to'liq pleyerda yuqori o'ngdagi rasm tugmasi bilan yoqiladi",
+    "Pushti neon xona: to'r pol va ship, suzuvchi tuman, uch qatlamli uchqunlar",
+    "Katta porlovchi nom va musiqaga qarab urib turadigan yurak urishi chizig'i",
+    "Muqova, nom va chiziq yengil tebranib turadi, bass urganda qisqa zarba beradi",
+    "Sichqoncha 3 soniya tinch tursa tugmalar yashirinadi, ekran toza qoladi",
+    "Sahna kompyuterda ~120 kadr/s da silliq ishlaydi; telefon ekraniga ham moslangan",
+    "Ilova ochilayotganda tashqaridan ochilgan qo'shiq endi yo'qolmaydi",
+  ],
   '1.3.9': [
     "Navo 2026 — yilingiz yakuni: top qo'shiqlar, yilning ijrochisi, daqiqalar va ulashish kartasi",
     "Bass to'lqinlari yana butun ekranga tarqaladi (1.3.5 dan beri ishlamay qolgan edi)",
@@ -325,7 +341,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.3.9';
+  return appVer || '1.4.0';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -389,7 +405,7 @@ function persist() {
       localStorage.setItem('navo.state', JSON.stringify({
         sort: S.sort, shuffle: S.shuffle, repeat: S.repeat, volume: S.volume, muted: S.muted,
         queue: S.queue, qIndex: S.qIndex, unshuffled: S.unshuffled, currentId: S.currentId,
-        lastTime: audio.currentTime || S.lastTime, source: S.source, eq: S.eq, lite: S.lite, theme: S.theme, compact: S.compact, viz: S.viz, bass: S.bass, netCovers: S.netCovers, fx: S.fx, fxStyle: S.fxStyle, vfxOff: S.vfxOff, fade: S.fade, norm: S.norm, anim: IS_DESKTOP ? S.anim : true, animPhone: IS_DESKTOP ? undefined : S.anim,
+        lastTime: audio.currentTime || S.lastTime, source: S.source, eq: S.eq, lite: S.lite, theme: S.theme, compact: S.compact, viz: S.viz, bass: S.bass, netCovers: S.netCovers, fx: S.fx, fxStyle: S.fxStyle, fpStyle: S.fpStyle, vfxOff: S.vfxOff, fade: S.fade, norm: S.norm, anim: IS_DESKTOP ? S.anim : true, animPhone: IS_DESKTOP ? undefined : S.anim,
       }));
     } catch { /* storage full or blocked */ }
   }, 300);
@@ -1645,6 +1661,7 @@ function boom(strength, mega = false) {
   fxBurst(s);
   coverPunch(s * FXP.punch);
   if (vfxOn('glitch') && FXP.glitch && s > 0.4) rgbSplit(s * FXP.glitch, fpOpen);
+  if (fpOpen && S.fpStyle === 'stage' && S.anim !== false && !S.liteOn) stageKick(s, mega);
   // glare sweep across the cover on strong hits
   if (s > 0.45 && performance.now() - lastGlare > 850) {
     lastGlare = performance.now();
@@ -1660,7 +1677,7 @@ function boom(strength, mega = false) {
       fpBodyEl.animate([{ transform: 'scale(1)' }, { transform: `scale(${z.toFixed(4)})`, offset: 0.16 }, { transform: 'scale(1)' }],
         { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)', composite: 'add' });
     }
-    const fl = vfxOn('flash') ? (mega ? 1 : FXP.flash) : 0, sh = vfxOn('shake') ? (mega ? Math.max(1, FXP.shake) : FXP.shake) : 0;
+    const fl = vfxOn('flash') ? (mega ? 1 : FXP.flash) : 0, sh = vfxOn('shake') && S.fpStyle !== 'stage' ? (mega ? Math.max(1, FXP.shake) : FXP.shake) : 0;
     if (fl) fpFlashEl.animate([{ opacity: 0 }, { opacity: (mega ? 0.8 : 0.55 * s) * fl, offset: 0.15 }, { opacity: 0 }], { duration: mega ? 700 : 480, easing: 'ease-out' });
     if (!sh) return;
     const k = (3 + s * 4) * sh * (mega ? 1.6 : 1);
@@ -1829,6 +1846,7 @@ function tickFrame(ts) {
   const bassMoving = S.bass ? bassPulse(dt, ts) : (applyPulse(0), false);
   const fxMoving = fxDraw(dt);
 
+  if (S.fpStyle === 'stage' && $('#fullPlayer').classList.contains('open')) drawPulse(ts);
   // spectrum bars: ~30 fps is plenty
   if (S.viz && (!PHONE_FX || ts - lastDraw >= 32)) {   // desktop: every frame (monitor Hz); phone: ~30 fps
     vizDt = Math.min(64, ts - lastDraw);
@@ -1848,6 +1866,96 @@ function tickFrame(ts) {
 }
 let vizDt = 16;
 const vizRaw = new Float32Array(512);
+/* ---------- "Sahna" full-player look: glowing heartbeat line, embers, moving grid floor ----------
+   The line follows the real waveform (time domain), tapers to the ends, and jumps with the bass. */
+let pulseCv = null, pulseRGB = '255, 58, 128', pulseSm = null;
+function drawPulse(ts) {
+  const cv = pulseCv || (pulseCv = $('#fpPulse')); if (!cv.offsetParent) return;
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const n = Math.max(50, Math.min(160, Math.round(w / 4.5)));
+  if (!pulseSm || pulseSm.length !== n) pulseSm = new Float32Array(n);
+  const live = analyser && S.playing && freqData;
+  if (live) analyser.getByteFrequencyData(freqData);
+  const kick = Math.min(1, (typeof punch === 'number' ? punch : 0) * 0.9 + (typeof level === 'number' ? level : 0) * 0.5);
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  const mid = H / 2, amp = H * 0.47;
+  // heartbeat look: a flat line with sharp up/down spikes. Mirrored around the middle (bass in the
+  // centre, highs towards the ends), each point flips sign, loud bins become tall spikes.
+  const bins = live ? Math.floor(freqData.length * 0.45) : 0;
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1), d = Math.abs(x - 0.5) * 2, taper = Math.pow(Math.max(0, 1 - d), 0.6) * (d > 0.92 ? (1 - d) / 0.08 : 1);
+    let mag = 0;
+    if (live) { const b = Math.min(bins - 1, Math.floor(Math.pow(d, 1.25) * bins)); mag = freqData[b] / 255; mag = Math.pow(mag, 3.2) * (1.15 + kick * 0.9); }
+    else mag = 0.012 * (0.5 + 0.5 * Math.sin(ts / 260 + i));
+    const t = (i % 2 ? 1 : -1) * Math.min(1, mag) * taper;
+    pulseSm[i] += (t - pulseSm[i]) * (Math.abs(t) > Math.abs(pulseSm[i]) ? 0.75 : 0.3);
+  }
+  const path = () => { g.beginPath(); for (let i = 0; i < n; i++) { const X = (i / (n - 1)) * W, Y = mid - pulseSm[i] * amp; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } };
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  // wide soft glow, then a bright core
+  // glow as layered wide strokes (shadowBlur is a full-canvas blur: far too slow per frame)
+  path(); g.strokeStyle = `rgba(${pulseRGB}, ${0.10 + kick * 0.08})`; g.lineWidth = 16 * dpr; g.stroke();
+  g.strokeStyle = `rgba(${pulseRGB}, ${0.28 + kick * 0.15})`; g.lineWidth = 7 * dpr; g.stroke();
+  g.strokeStyle = `rgba(${pulseRGB}, .75)`; g.lineWidth = 3.4 * dpr; g.stroke();
+  path(); g.strokeStyle = `rgba(255, ${214 - kick * 30 | 0}, 230, .97)`; g.lineWidth = 2 * dpr; g.stroke();
+}
+// the picture and the text sway gently on their own (a CSS animation, GPU only); each bass hit
+// adds one short kick on top. No per-frame JS.
+const stageEls = () => [$('#fullPlayer .fp-art-wrap'), $('#fullPlayer .fp-titles'), $('#fpPulse')].filter(Boolean);
+function stageKick(s, mega) {
+  const k = (1.6 + s * 4.2) * (mega ? 1.5 : 1), ang = Math.random() * Math.PI * 2;
+  const dx = Math.cos(ang) * k, dy = Math.sin(ang) * k * 0.7, r = (Math.random() - 0.5) * s * 0.6;
+  stageEls().forEach((el, i) => {
+    const f = i ? 0.8 : 1;
+    el.animate([{ transform: 'none' }, { transform: `translate(${(dx * f).toFixed(1)}px, ${(dy * f).toFixed(1)}px) rotate(${(r * f).toFixed(2)}deg)`, offset: 0.16 },
+      { transform: `translate(${(-dx * f * 0.35).toFixed(1)}px, ${(-dy * f * 0.35).toFixed(1)}px)`, offset: 0.5 }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+  });
+  // embers rush upwards for a moment (only three sheet animations to touch)
+  const an = $$('#stEmbers .st-el').map(el => el.getAnimations()[0]).filter(Boolean), rate = 1 + s * 1.8;
+  an.forEach(a => { a.playbackRate = rate; });
+  clearTimeout(stageKick.t); stageKick.t = setTimeout(() => an.forEach(a => { a.playbackRate = 1; }), 240);
+}
+// Embers live in three tall layers (far / mid / near) that scroll upwards as whole sheets, each
+// sheet holding its embers twice so the loop is seamless: 3 moving GPU layers instead of ~60.
+function buildEmbers() {
+  const box = $('#stEmbers'); if (!box || box.childElementCount) return;
+  const L = [{ n: PHONE_FX ? 10 : 26, s: [2, 3.5], o: [0.45, 0.75], blur: 0, t: 11 }, { n: PHONE_FX ? 8 : 20, s: [3.5, 6], o: [0.7, 1], blur: 0, t: 6.5 }, { n: PHONE_FX ? 4 : 10, s: [10, 22], o: [0.3, 0.6], blur: 1, t: 4.2 }];
+  box.innerHTML = L.map((l, k) => {
+    let dots = '';
+    for (let i = 0; i < l.n; i++) {
+      const s = l.s[0] + Math.random() * (l.s[1] - l.s[0]), x = (Math.random() * 100).toFixed(1), y = Math.random() * 50, r = (Math.random() * 50 - 25).toFixed(0);
+      const o = (l.o[0] + Math.random() * (l.o[1] - l.o[0])).toFixed(2);
+      const st = `left:${x}%;--s:${s.toFixed(1)}px;rotate:${r}deg;opacity:${o};`;
+      dots += `<i class="${l.blur ? 'b' : ''}" style="${st}top:${y.toFixed(2)}%"></i><i class="${l.blur ? 'b' : ''}" style="${st}top:${(y + 50).toFixed(2)}%"></i>`;
+    }
+    return `<div class="st-el l${k}" style="animation-duration:${l.t}s">${dots}</div>`;
+  }).join('');
+}
+// in the stage look the controls fade away after 3 s without the mouse, leaving the clean picture
+let stIdleT = 0, stOver = false;
+function stWake() {
+  const fp = $('#fullPlayer');
+  document.documentElement.classList.toggle('stage-open', S.fpStyle === 'stage' && fp.classList.contains('open'));
+  fp.classList.remove('st-idle'); clearTimeout(stIdleT);
+  if (S.fpStyle !== 'stage' || !fp.classList.contains('open')) return;
+  stIdleT = setTimeout(() => { if (stOver || $('.menu:not(.hidden)')) stWake(); else fp.classList.add('st-idle'); }, 3000);
+}
+function applyFpStyle() {
+  const st = S.fpStyle === 'stage';
+  $('#fullPlayer').classList.toggle('stage', st);
+  if (st) buildEmbers();
+  const b = $('.fp-style-btn'); if (b) b.classList.toggle('on', st);
+  fitTitle(); stWake();
+}
+['pointermove', 'pointerdown', 'wheel'].forEach(n => $('#fullPlayer').addEventListener(n, e => {
+  stOver = !!(e.target.closest && e.target.closest('.seek-row, .controls, .fp-vol, .fp-tools, .fp-top, .fp-titles'));
+  stWake();
+}, { passive: true }));
+document.addEventListener('keydown', () => { if (S.fpStyle === 'stage') stWake(); });
 function drawViz(cv, ts) {
   const kUp = lerpK(vizDt, 42), kDown = lerpK(vizDt, 170);
   // full device resolution so the bars stay sharp on phones and HiDPI screens (one fill per frame, cheap)
@@ -4127,12 +4235,14 @@ function openFull() {
   fitTitle();
   $('#fullPlayer').setAttribute('aria-hidden', 'false');
   startLoop();
+  stWake();
 }
 function closeFull() {
   const fp = $('#fullPlayer');
   if (!fp.classList.contains('open')) return;
   if (motionOK() && !fp.classList.contains('ly-on')) { const to = coverSource(); if (to) flyCover(fpArtEl, to, 'close'); }
   fp.classList.remove('open');
+  stWake();
   clearTimeout(fullHideTimer);
   fullHideTimer = setTimeout(() => { if (!fp.classList.contains('open')) fp.classList.remove('shown'); }, 700);
   $('#fullPlayer').setAttribute('aria-hidden', 'true');
@@ -4362,6 +4472,7 @@ function bind() {
       case 'save-queue': saveQueueAsPl(); break;
       case 'wrapped': openWrapped(); break;
       case 'ab': abPress(); break;
+      case 'fp-style': S.fpStyle = S.fpStyle === 'stage' ? 'classic' : 'stage'; applyFpStyle(); persist(); toast(S.fpStyle === 'stage' ? 'Pleyer ko\'rinishi: Sahna' : 'Pleyer ko\'rinishi: Klassik'); break;
       case 'radio-now': if (S.currentId) startRadio(S.currentId); break;
       case 'pl-play': if (S.visible.length) { if (S.shuffle) toggleShuffle(); playList(S.visible, 0); } break;
       case 'pl-shuffle': if (S.visible.length) { if (!S.shuffle) { S.shuffle = true; syncModes(); } playList(S.visible, Math.floor(Math.random() * S.visible.length)); } break;
@@ -4655,12 +4766,12 @@ function bind() {
       if (d.phase === 'tags' && (d.total <= 3 || d.done >= d.total)) return; // tiny jobs: no sticky toast
       toast(d.phase === 'scan' ? `Papka skanerlanmoqda… ${d.found} ta fayl` : `Teglar o'qilmoqda… ${d.done}/${d.total}`, true);
     });
-    NAVO.onOpenPaths(async paths => {
+    openPathsCb = async paths => {
       const items = await NAVO.parsePaths(paths);
       await addDesktopItems(items);
       const first = items && items[0] && S.tracks.get(items[0].id);
       if (first) { const ids = computeVisible(); playList(ids, Math.max(0, ids.indexOf(first.id))); }
-    });
+    };
   }
 
   // Android back button
@@ -4743,6 +4854,7 @@ async function introWait() {
 }
 async function boot() {
   loadSettings();
+  applyFpStyle();
   await introWait();
   // Weak or software-only GPU -> start in lite mode automatically (user can override).
   if (IS_DESKTOP && NAVO.gpuInfo) { try { S.autoLite = !(await NAVO.gpuInfo()).accelerated; } catch { /* */ } }
@@ -4780,6 +4892,7 @@ async function boot() {
   }
   updateProgress(true);
   renderNext();
+  if (openPathsCb) earlyPaths.splice(0).forEach(p => openPathsCb(p));
   initWatch();
   initPrune();
   // find pictures for songs that were added without one

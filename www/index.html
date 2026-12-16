@@ -355,12 +355,13 @@
 
 <div id="fullPlayer" aria-hidden="true">
   <div class="fp-bg"><div class="fp-bg-art" id="fpBg"></div><div class="fp-aurora" id="fpAurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div></div>
+  <div class="fp-stage" aria-hidden="true"><div class="st-ceil"><i></i></div><div class="st-floor"><i></i></div><div class="st-fog"></div><div class="st-embers" id="stEmbers"></div><div class="st-vig"></div><div class="st-mark"><img src="img/logo.svg" alt="">NAVO</div></div>
   <div class="fx-layer" id="fpFxLayer"></div>
   <div class="fp-flash"></div>
   <div class="fp-top">
     <button class="icon-btn" data-act="close-full" title="Yopish"><svg class="i"><use href="#i-chev-down"/></svg></button>
     <div class="fp-label"><small>Hozir ijro etilmoqda</small><span id="fpSource">Kutubxona</span></div>
-    <span class="fp-top-space"></span>
+    <button class="icon-btn fp-style-btn" data-act="fp-style" title="Pleyer ko'rinishi: Klassik / Sahna"><svg class="i"><use href="#i-image"/></svg></button>
   </div>
   <div class="fp-body">
     <div class="lyrics" id="lyrics">
@@ -374,6 +375,7 @@
       <div class="boom-ring"></div>
       <div class="boom-ring r2"></div>
       <img class="cur-art fp-art" id="fpArt" alt="">
+      <img class="cur-art st-refl" alt="" aria-hidden="true">
       <div class="rgb-split"><i></i><i></i></div>
       <div class="art-clip fp-clip"><i class="glare"></i></div>
     </div>
@@ -387,6 +389,7 @@
         <button class="icon-btn fav-btn" data-act="fav-current"><svg class="i"><use href="#i-heart"/></svg></button>
       </div>
       <canvas class="viz" id="fpViz"></canvas>
+      <canvas class="st-pulse" id="fpPulse"></canvas>
       <div class="seek-row big">
         <div class="ab-band hidden" id="abBand"><i class="ab-a">A</i><i class="ab-b">B</i></div>
         <input type="range" class="seek" min="0" max="1000" value="0" step="1">
