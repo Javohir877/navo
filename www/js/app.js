@@ -187,12 +187,16 @@ const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
   '1.4.0': [
     "Yangi «Sahna» ko'rinishi: to'liq pleyerda yuqori o'ngdagi rasm tugmasi bilan yoqiladi",
-    "Pushti neon xona: to'r pol va ship, suzuvchi tuman, uch qatlamli uchqunlar",
-    "Katta porlovchi nom va musiqaga qarab urib turadigan yurak urishi chizig'i",
-    "Muqova, nom va chiziq yengil tebranib turadi, bass urganda qisqa zarba beradi",
-    "Sichqoncha 3 soniya tinch tursa tugmalar yashirinadi, ekran toza qoladi",
-    "Sahna kompyuterda ~120 kadr/s da silliq ishlaydi; telefon ekraniga ham moslangan",
-    "Ilova ochilayotganda tashqaridan ochilgan qo'shiq endi yo'qolmaydi",
+    "Yurak urishi chizig'i: katta porlovchi nom ostida musiqaga qarab urib turadi",
+    "Neon xona: pushti to'r pol va ship, suzuvchi tuman, uch qatlamli uchqunlar",
+    "Jonli harakat: muqova, nom va chiziq yengil tebranadi, bass urganda qisqa zarba beradi",
+    "Toza ekran: sichqoncha 3 soniya tinch tursa tugmalar yashirinadi",
+    "Silliq ishlash: kompyuterda ~120 kadr/s, telefon ekraniga ham moslangan",
+    "Tuzatish: ilova ochilayotganda tashqaridan ochilgan qo'shiq endi yo'qolmaydi",
+    "Telefon ekrani o'chganda: musiqa endi qotmaydi, fonda faqat ovoz ishlaydi",
+    "Telefonda tezroq: kutubxona silliq aylanadi, vizualizator butun eni bo'ylab ishlaydi",
+    "Telefon tuzatishlari: bildirishnoma, orqaga tugmasi, uyqu taymeri va xotira to'lganda import",
+    "Yangi «Nima yangi» oynasi: Sozlamalar → Ilova'dan istalgan vaqtda ochiladi",
   ],
   '1.3.9': [
     "Navo 2026 — yilingiz yakuni: top qo'shiqlar, yilning ijrochisi, daqiqalar va ulashish kartasi",
@@ -378,6 +382,46 @@ function showUpdateCard(latest) {
   c.dataset.ver = latest;
   c.classList.remove('hidden');
 }
+// "What's new": each NEWS line is "Title: details" (or "Title — details"); the first two lines of a
+// version are its headline cards, the rest a list with an icon picked from the words.
+const NEWS_META = {
+  '1.4.0': { date: '16-dekabr, 2026', lead: "Pleyer endi sahnaga aylanadi: neon xona, uchqunlar va musiqa bilan uradigan chiziq." },
+  '1.3.9': { date: '14-dekabr, 2026', lead: "Yilingiz yakuni, qo'shiq radiosi, A–B takrorlash va yangi bass effektlari." },
+  '1.3.8': { date: '14-dekabr, 2026', lead: 'Yangi logo.' },
+  '1.3.7': { date: '13-dekabr, 2026' },
+  '1.3.6': { date: '13-dekabr, 2026' },
+  '1.3.5': { date: '13-dekabr, 2026' },
+};
+const NEWS_ICONS = [[/^tuzat|yo'qolmaydi|qotmaydi|ishlamay qolgan|xato/i, 'check'], [/^(jonli harakat|silliq)/i, 'flame'], [/sahna|ko'rinish|mavzu|logo|muqova|dizayn|shisha/i, 'image'],
+  [/yurak urishi|bass|to'lqin|ekvalayzer/i, 'eq'], [/radio/i, 'radio'], [/a–b|takrorla/i, 'ab'], [/pleylist|navbat/i, 'playlist'],
+  [/yil|statistika|top qo'shiq/i, 'chart'], [/matn|qo'shiq so'z/i, 'mic'], [/uyqu|taymer/i, 'moon'], [/ulash/i, 'share'],
+  [/tezkor tugma|klaviatura/i, 'keys'], [/kadr|silliq|tezroq|harakat|tebran/i, 'flame'], [/effekt|neon|uchqun|glitch|nur/i, 'sparkle'],
+  [/ekran|tugma|yashirin/i, 'expand'], [/papka|kutubxona/i, 'folder']];
+function newsItem(s) {
+  let k = s.indexOf(': '); if (k < 3 || k > 48) k = -1;
+  let d = k < 0 ? s.indexOf(' — ') : -1; if (d > 60) d = -1;
+  const title = k >= 0 ? s.slice(0, k) : d >= 0 ? s.slice(0, d) : s;
+  let text = k >= 0 ? s.slice(k + 2) : d >= 0 ? s.slice(d + 3) : '';
+  if (text) text = text[0].toUpperCase() + text.slice(1);
+  const ic = (NEWS_ICONS.find(([re]) => re.test(s)) || [0, 'sparkle'])[1];
+  return { title, text, ic };
+}
+const newsIco = ic => `<svg class="i"><use href="#i-${ic}"/></svg>`;
+function renderNews(ver) {
+  const items = (NEWS[ver] || []).map(newsItem), meta = NEWS_META[ver] || {};
+  $('#newsTitle').innerHTML = `Navo ${esc(ver)}<span class="nw-badge">Yangi</span>`;
+  $('#newsDate').textContent = meta.date || '';
+  $('#newsLead').textContent = meta.lead || 'Yangi imkoniyatlar va tuzatishlar';
+  const hi = items.length > 3 ? items.slice(0, 2) : [];
+  $('#newsHi').innerHTML = hi.map(x => `<div class="nw-hcard">${newsIco(x.ic)}<b>${esc(x.title)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</div>`).join('');
+  $('#newsList').innerHTML = items.slice(hi.length).map(x => `<li><span class="nw-ic">${newsIco(x.ic)}</span><span class="nw-tx"><b>${esc(x.title)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></li>`).join('');
+  const vers = Object.keys(NEWS), older = vers.slice(vers.indexOf(ver) + 1, vers.indexOf(ver) + 7);
+  $('#newsOld').classList.toggle('hidden', !older.length);
+  $('#newsOld').open = false;
+  $('#newsOldBody').innerHTML = older.map(v => `<div class="nw-ov"><div class="nw-ovh"><b>Navo ${esc(v)}</b>${NEWS_META[v] && NEWS_META[v].date ? `<small>${esc(NEWS_META[v].date)}</small>` : ''}</div><ul>${NEWS[v].map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`).join('');
+  $('#newsModal .news-card').scrollTop = 0;
+  $('#newsModal').classList.remove('hidden');
+}
 async function showNewsIfUpdated() {
   const cur = await getAppVersion();
   $('#aboutVer').textContent = cur;
@@ -387,9 +431,7 @@ async function showNewsIfUpdated() {
   // seenVer is new in 1.0.4, so someone who already has songs is coming from an older version
   const updated = seen ? verGt(cur, seen) : S.tracks.size > 0;
   if (updated && NEWS[cur]) {
-    $('#newsTitle').textContent = `Navo ${cur} — yangi nima bor`;
-    $('#newsList').innerHTML = NEWS[cur].map(x => `<li>${esc(x)}</li>`).join('');
-    $('#newsModal').classList.remove('hidden');
+    renderNews(cur);
   }
   let last = 0; try { last = +localStorage.getItem('navo.updAt') || 0; } catch { /* */ }
   if (Date.now() - last > 6 * 3600e3) setTimeout(() => checkUpdate(false), 8000);
@@ -865,7 +907,7 @@ async function loadIndex(i, autoplay = true, startAt = 0) {
   fadeIn();
   // phone with the screen off: nobody sees the bass effect, and decoding the whole song for it
   // would compete with playback for the CPU. It runs when the screen comes back on.
-  if (S.bass && !(PHONE_FX && document.hidden)) prepareBeats(t);
+  if (S.bass && !(PHONE_FX && bgOn)) prepareBeats(t);
   if (startAt > 0) audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = startAt; } catch { /* */ } }, { once: true });
   if (autoplay) play();
   persist();
@@ -989,7 +1031,12 @@ function cycleRepeat() {
 
 /* audio events */
 audio.addEventListener('play', () => { S.playing = true; syncPlayState(); startLoop(); });
-audio.addEventListener('pause', () => { S.playing = false; syncPlayState(); persist(); });
+audio.addEventListener('pause', () => {
+  // a song that just ended fires 'pause' first: wait for the next one to start instead of telling
+  // Android that playback stopped (it would drop the foreground service and the wake lock)
+  if (audio.ended) { setTimeout(() => { if (audio.paused && S.playing) { S.playing = false; syncPlayState(); persist(); } }, 1500); return; }
+  S.playing = false; syncPlayState(); persist();
+});
 audio.addEventListener('waiting', () => $$('.play-btn').forEach(b => b.classList.add('loading')));
 audio.addEventListener('playing', () => { errorStreak = 0; $$('.play-btn').forEach(b => b.classList.remove('loading')); });
 audio.addEventListener('canplay', () => $$('.play-btn').forEach(b => b.classList.remove('loading')));
@@ -1007,7 +1054,7 @@ audio.addEventListener('loadedmetadata', () => {
 });
 let lastPersist = 0;
 audio.addEventListener('timeupdate', () => {
-  if (!S.playing || performance.now() - lastProg > 700) updateProgress();
+  if (!bgOn && (!S.playing || performance.now() - lastProg > 700)) updateProgress();
   const now = Date.now();
   if (now - lastPersist > 5000) { lastPersist = now; persist(); }
 });
@@ -1543,13 +1590,54 @@ async function prepareBeats(t) {
     document.documentElement.dataset.beats = res.times.length;
     // pre-analyse the next song so it is in sync from its first hit
     const nextT = S.tracks.get(S.queue[S.qIndex + 1]);
-    if (nextT) setTimeout(() => { if (!(PHONE_FX && document.hidden)) analyzeBeats(nextT).catch(() => {}); }, 1500);
+    if (nextT) setTimeout(() => { if (!(PHONE_FX && bgOn)) analyzeBeats(nextT).catch(() => {}); }, 1500);
   } catch (e) { console.warn('beat analysis failed', e); }
 }
 audio.addEventListener('seeked', seekBeat);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && S.bass && cur() && beatFor !== S.currentId) prepareBeats(cur());
-});
+/* ---------- background mode: phone screen off / app in the background ----------
+   Android does not always mark the page hidden when the screen turns off, but the App
+   plugin's pause / resume always arrive. In the background only the sound may work:
+   no frame loop, no bass effects, no CSS animations, no song decoding for beats. */
+let appPaused = false, bgOn = false;
+function bgSync(why) {
+  const on = appPaused || document.hidden;
+  if (on === bgOn) return;
+  bgOn = on;
+  document.documentElement.classList.toggle('bg', on);
+  bgDiag(on ? 'enter' : 'leave', why);
+  if (!on) {
+    startLoop();
+    if (S.bass && cur() && beatFor !== S.currentId) prepareBeats(cur());
+  }
+}
+document.addEventListener('visibilitychange', () => bgSync('visibility'));
+try {
+  const CA = !IS_DESKTOP && window.capacitorApp && window.capacitorApp.App;
+  if (CA) {
+    CA.addListener('pause', () => { appPaused = true; bgSync('pause'); });
+    CA.addListener('resume', () => { appPaused = false; bgSync('resume'); });
+  }
+} catch { /* */ }
+/* Phone diagnostics, written to the system log (adb logcat, tag Capacitor/Console) so a
+   stutter with the screen off can be traced: what still runs while Navo is in the background,
+   and whether the music keeps pace with the clock. */
+const BGD = { t: 0, frames: 0, at: 0, pos: 0, timer: 0, late: 0, waits: 0 };
+function bgDiag(kind, why) {
+  if (IS_DESKTOP) return;
+  console.info(`[navo-bg] ${kind} (${why}) hidden=${document.hidden} paused=${audio.paused} t=${audio.currentTime.toFixed(1)}`);
+  clearInterval(BGD.timer);
+  if (kind !== 'enter') return;
+  Object.assign(BGD, { frames: 0, at: performance.now(), pos: audio.currentTime, late: 0, waits: 0 });
+  let last = performance.now();
+  BGD.timer = setInterval(() => {
+    if (audio.paused) return;
+    const now = performance.now(), wall = (now - BGD.at) / 1000, played = audio.currentTime - BGD.pos;
+    BGD.late = Math.max(BGD.late, now - last - 5000); last = now;
+    console.info(`[navo-bg] ${wall.toFixed(0)}s hidden=${document.hidden} frames=${BGD.frames} played=${played.toFixed(1)}s rate=${audio.playbackRate} paused=${audio.paused} timerLate=${BGD.late.toFixed(0)}ms waits=${BGD.waits} ctx=${actx ? actx.state : '-'}`);
+    BGD.frames = 0; BGD.at = now; BGD.pos = audio.currentTime; BGD.late = 0; BGD.waits = 0;
+  }, 5000);
+}
+if (!IS_DESKTOP) ['waiting', 'stalled'].forEach(n => audio.addEventListener(n, () => { BGD.waits++; if (bgOn) console.info(`[navo-bg] audio ${n} t=${audio.currentTime.toFixed(1)}`); }));
 
 
 /* ============================================================
@@ -1647,6 +1735,7 @@ const RING_KF = [
 ];
 let boomCount = 0, boomMega = false;
 function boom(strength, mega = false) {
+  if (bgOn) return;
   const s = Math.max(0.35, strength);
   boomMega = mega;
   document.documentElement.dataset.booms = ++boomCount;
@@ -1824,11 +1913,12 @@ function coverPunch(s) {
 function stopAnims(el) { const a = el.getAnimations(); for (let i = 0; i < a.length; i++) a[i].cancel(); }
 function fxDraw() { return false; } // all effects run on the compositor now
 let loopOn = false, idleFrames = 0;
-function startLoop() { if (!loopOn) { loopOn = true; idleFrames = 0; requestAnimationFrame(tick); } }
+function startLoop() { if (!loopOn && !bgOn) { loopOn = true; idleFrames = 0; requestAnimationFrame(tick); } }
 let lastProg = 0, lastDraw = 0;
 let vizMoving = false;
 let tickErrAt = 0;
 function tick(ts) {
+  if (bgOn) { BGD.frames++; loopOn = false; return; }   // background: the loop sleeps until resume
   let again = false;
   try { again = tickFrame(ts); }
   catch (e) { again = true; if (ts - tickErrAt > 5000) { tickErrAt = ts; logErr(e, 'frame'); } }
@@ -1974,7 +2064,8 @@ function drawViz(cv, ts) {
   const x0 = Math.floor((W - (n * (bw + gp) - gp)) / 2);
   let st = vizState.get(cv);
   if (!st || st.length !== n) { st = new Float32Array(n); vizState.set(cv, st); }
-  const bins = freqData ? freqData.length * 0.62 : 0;
+  // up to ~9 kHz: above that compressed songs carry almost nothing and the right half of the bars stayed flat
+  const bins = freqData ? freqData.length * 0.42 : 0;
   const live = analyser && S.playing;
   for (let k = 0; k < n; k++) {
     let v = 0;
@@ -1984,7 +2075,7 @@ function drawViz(cv, ts) {
       let sum = 0; for (let j = a; j < bEnd; j++) sum += freqData[j];
       v = sum / ((bEnd - a) * 255);
       // tilt: bass is naturally loudest, so lift the highs and calm the lows
-      v = Math.pow(v, 2) * (0.55 + (k / n) * 1.1);
+      v = Math.pow(v, 1.7) * (0.55 + (k / n) * 1.5);
     } else if (S.playing) v = 0.22 + 0.16 * Math.sin(ts / 320 + k * 0.42) * Math.sin(ts / 950 + k * 0.13);
     vizRaw[k] = v;
   }
@@ -2108,6 +2199,7 @@ function renderList() {
   const total = ids.reduce((s, id) => s + (S.tracks.get(id).duration || 0), 0);
   $('#viewCount').textContent = ids.length ? `${ids.length} ta qo'shiq · ${fmtTime(total)}` : '';
   $('#saveQueueBtn').classList.toggle('hidden', !(S.view === 'queue' && ids.length > 1));
+  $('#trackList').classList.toggle('big-list', ids.length > 400);
   $('#cntLibrary').textContent = S.order.length || '';
 
   const list = $('#trackList'), empty = $('#empty');
@@ -2208,11 +2300,13 @@ function searchGroupsHTML() {
 }
 
 let heroToken = 0;
+// phone: the card sits inside the song list, so it scrolls away instead of taking half the screen
+const topHeroEl = document.getElementById('topHero');
 async function renderTopHero(ids) {
-  const hero = $('#topHero');
+  const hero = topHeroEl;
   const show = S.view === 'top' && ids.length && !S.query.trim();
   hero.classList.toggle('hidden', !show);
-  if (!show) return;
+  if (!show) { if (hero.parentElement === $('#trackList')) $('#trackList').before(hero); return; }
   const t = S.tracks.get(ids[0]);
   const all = S.order.map(id => S.tracks.get(id));
   const totalPlays = all.reduce((s, x) => s + (x.plays || 0), 0);
@@ -2224,6 +2318,7 @@ async function renderTopHero(ids) {
   const tok = ++heroToken;
   const art = (t.artKey && await DB.get('art', t.artKey).catch(() => null)) || placeholderArt(t);
   if (tok !== heroToken) return;
+  if (!IS_DESKTOP) $('#trackList').prepend(hero);
   let soft = art;
   try { soft = softBackdrop(await loadImage(art), 'blur(4px) saturate(1.6) brightness(.55)'); } catch { /* */ }
   if (tok !== heroToken) return;
@@ -2645,10 +2740,21 @@ async function importFiles(fileList, quiet = false) {
       try { art = await blobToDataUrl(new Blob([new Uint8Array(tags.picture.data)], { type: tags.picture.format || 'image/jpeg' })); } catch { /* */ }
     }
     const trackNo = tags.track ? parseInt(String(tags.track), 10) || null : null;
-    const ok = await addTrack({
-      id, title: tags.title || baseName(f.name), artist: tags.artist || '', album: tags.album || '',
-      duration, ext: extOf(f.name), art, year: tags.year, trackNo, size: f.size, file: f.name,
-    }, f);
+    let ok = false;
+    try {
+      ok = await addTrack({
+        id, title: tags.title || baseName(f.name), artist: tags.artist || '', album: tags.album || '',
+        duration, ext: extOf(f.name), art, year: tags.year, trackNo, size: f.size, file: f.name,
+      }, f);
+    } catch (e) {
+      logErr(e, 'import');
+      ids.pop();
+      if (e && e.name === 'QuotaExceededError') {
+        if (!quiet) { hideToast(0); toast('Telefon xotirasi to\'ldi — qolgan qo\'shiqlar qo\'shilmadi'); }
+        break;
+      }
+      continue;
+    }
     if (ok) added++;
     if (!quiet && k % 5 === 4) renderList();
   }
@@ -2805,7 +2911,7 @@ function initWatch() {
   } else if (NativeFolders) {
     const CapApp = window.capacitorApp && window.capacitorApp.App;
     if (CapApp) CapApp.addListener('resume', () => syncWatch());
-    setInterval(() => { if (!document.hidden) syncWatch(); }, 30000);
+    setInterval(() => { if (!bgOn) syncWatch(); }, 30000);
   }
   setTimeout(() => syncWatch(), 2500);
 }
@@ -3911,6 +4017,7 @@ function openSleepMenu(x, y) {
 }
 function setSleep(v) {
   clearInterval(sleepT.timer);
+  if (sleepT.fadeIv) { clearInterval(sleepT.fadeIv); sleepT.fadeIv = 0; applyVolume(); }
   Object.assign(sleepT, { end: 0, eot: false, timer: 0, fading: false });
   if (v === 'eot') { sleepT.eot = true; toast('Joriy qo\'shiq tugagach musiqa to\'xtaydi 🌙'); }
   else if (v > 0) {
@@ -3934,11 +4041,11 @@ function sleepFade(ms) {
   sleepT.fading = true;
   clearInterval(sleepT.timer);
   const start = audio.volume, t0 = Date.now();
-  const iv = setInterval(() => {
+  const iv = sleepT.fadeIv = setInterval(() => {
     const k = Math.min(1, (Date.now() - t0) / ms);
     audio.volume = start * (1 - k);
     if (k >= 1) {
-      clearInterval(iv);
+      clearInterval(iv); sleepT.fadeIv = 0;
       audio.pause();
       Object.assign(sleepT, { end: 0, eot: false, timer: 0, fading: false });
       applyVolume(); syncSleep();
@@ -4686,6 +4793,7 @@ function bind() {
   $('#ucLater').addEventListener('click', () => { const c = $('#updateCard'); c.classList.add('hidden'); try { localStorage.setItem('navo.updSkip', c.dataset.ver || ''); } catch { /* */ } });
   $('#checkUpdate').addEventListener('click', () => checkUpdate(true));
   $('#newsOk').addEventListener('click', () => $('#newsModal').classList.add('hidden'));
+  $('#showNews').addEventListener('click', async () => { const v = await getAppVersion(); renderNews(NEWS[v] ? v : Object.keys(NEWS)[0]); });
   $('#newsModal').addEventListener('pointerdown', e => { if (e.target.id === 'newsModal') $('#newsModal').classList.add('hidden'); });
   $('#showKeys').addEventListener('click', openKeys);
   $('#keysOk').addEventListener('click', closeKeys);
@@ -4715,7 +4823,10 @@ function bind() {
   // swipe down to close full player
   let y0 = null;
   const fp = $('#fullPlayer');
-  fp.addEventListener('touchstart', e => { if (!e.target.closest('input')) y0 = e.touches[0].clientY; }, { passive: true });
+  fp.addEventListener('touchstart', e => {
+    const sc = e.target.closest('.lyrics, .fp-tools');
+    y0 = e.target.closest('input') || (sc && sc.scrollTop > 0) ? null : e.touches[0].clientY;
+  }, { passive: true });
   fp.addEventListener('touchend', e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 110) closeFull(); y0 = null; });
 
   // keyboard
@@ -4778,14 +4889,16 @@ function bind() {
   const CapApp = window.capacitorApp && window.capacitorApp.App;
   if (!IS_DESKTOP && CapApp) {
     CapApp.addListener('backButton', () => {
-      if (!$('#shareModal').classList.contains('hidden')) closeShare();
+      if (WR.el) closeWrapped();
+      else if (!$('#shareModal').classList.contains('hidden')) closeShare();
+      else if ($('#battModal') && !$('#battModal').classList.contains('hidden')) $('#battModal').classList.add('hidden');
       else if (!$('#plModal').classList.contains('hidden')) { if (plAsk.cancel) plAsk.cancel(); }
       else if (!$('#lyModal').classList.contains('hidden')) closeLyEdit();
       else if (!$('#newsModal').classList.contains('hidden')) $('#newsModal').classList.add('hidden');
       else if (!$('#updateCard').classList.contains('hidden')) $('#updateCard').classList.add('hidden');
       else if (!$('#editModal').classList.contains('hidden')) closeEdit();
       else if (!$('#menu').classList.contains('hidden')) closeMenu();
-      else if ($('#fullPlayer').classList.contains('open')) closeFull();
+      else if ($('#fullPlayer').classList.contains('open')) { if (ly.open) toggleLyrics(false); else closeFull(); }
       else if (S.view !== 'home') setView(S.view.startsWith('ar:') || S.view.startsWith('al:') || S.view.startsWith('mx:') ? (S.backTo || 'home') : 'home');
       else CapApp.minimizeApp ? CapApp.minimizeApp() : CapApp.exitApp();
     });
@@ -4931,6 +5044,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();

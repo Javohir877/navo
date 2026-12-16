@@ -171,7 +171,9 @@ svg .f { fill: currentColor; stroke: none; }
 .track-list::-webkit-scrollbar-thumb { background: rgba(var(--ink), .14); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 .track-list::-webkit-scrollbar-thumb:hover { background-color: rgba(var(--ink), .26); }
 
-.row { padding: 7px 12px; border-radius: 15px; cursor: pointer; transition: background .2s; content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.row { padding: 7px 12px; border-radius: 15px; cursor: pointer; transition: background .2s; }
+/* rendering rows lazily makes scrolling stutter on weaker phones; only very long lists need it */
+.big-list .row { content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .row:hover { background: var(--glass-2); }
 .row.playing { background: linear-gradient(90deg, rgba(var(--accent-rgb), .24), rgba(var(--accent-rgb), .04) 80%); }
 .row.playing .t { color: var(--hi); }
@@ -936,10 +938,53 @@ h1, h2, h3, .title-wrap h1, .brand b, .fp-tt h2, .np-meta h3, .shelf-head h3, .m
 .is-mobile .update-card { left: 12px; right: 12px; bottom: calc(var(--sab) + 160px); flex-wrap: wrap; }
 .is-mobile .uc-btns { width: 100%; justify-content: flex-end; }
 
-.news-card { width: min(520px, 100%); }
-.news-list { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; }
-.news-list li { position: relative; padding-left: 26px; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
-.news-list li::before { content: ""; position: absolute; left: 4px; top: .5em; width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 0 10px rgba(var(--accent-rgb), .7); }
+/* what's new */
+.news-card { width: min(560px, 100%); padding: 22px 22px 18px; }
+.nw-head { display: flex; align-items: center; gap: 14px; }
+.nw-logo { flex: none; width: 50px; height: 50px; border-radius: 15px; display: grid; place-items: center;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .3), rgba(var(--accent-rgb), .08)); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .35), 0 8px 24px -10px rgba(var(--accent-rgb), .8); }
+.nw-logo img { width: 30px; height: 30px; }
+.nw-hd { min-width: 0; }
+.news-card .nw-hd h3 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+.nw-badge { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; color: #fff;
+  background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 0 14px rgba(var(--accent-rgb), .55); }
+.nw-hd small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--text-3); }
+.nw-hd small:empty { display: none; }
+.nw-lead { margin: 14px 0 16px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.nw-hi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.nw-hi:empty { display: none; }
+.nw-hcard { position: relative; overflow: hidden; padding: 14px 14px 13px; border-radius: 14px; display: flex; flex-direction: column; gap: 5px;
+  background: linear-gradient(160deg, rgba(var(--accent-rgb), .2), rgba(var(--accent-rgb), .05)); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .28); }
+.nw-hcard .i { width: 22px; height: 22px; color: var(--accent); margin-bottom: 4px; filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), .6)); }
+.nw-hcard b { font-size: 15px; line-height: 1.3; color: var(--text); }
+.nw-hcard small { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.news-list { list-style: none; display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; }
+.news-list li { display: flex; align-items: flex-start; gap: 12px; padding: 8px 6px; border-radius: 10px; }
+.nw-ic { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(var(--accent-rgb), .13); color: var(--accent); }
+.nw-ic .i { width: 17px; height: 17px; }
+.nw-tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
+.nw-tx b { font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--text); }
+.nw-tx small { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.nw-old { margin-top: 12px; border-top: 1px solid rgba(128, 128, 160, .18); padding-top: 6px; }
+.nw-old summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: var(--text-2); }
+.nw-old summary::-webkit-details-marker { display: none; }
+.nw-old summary:hover { color: var(--text); background: rgba(128, 128, 160, .08); }
+.nw-old summary .i { width: 16px; height: 16px; }
+.nw-old .nw-chev { margin-left: auto; transition: transform .2s ease; }
+.nw-old[open] .nw-chev { transform: rotate(180deg); }
+#newsOldBody { display: flex; flex-direction: column; gap: 14px; padding: 6px 6px 4px; }
+.nw-ovh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.nw-ovh b { font-size: 13.5px; color: var(--text); }
+.nw-ovh small { font-size: 12px; color: var(--text-3); }
+.nw-ov ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.nw-ov li { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.nw-ov li::marker { color: rgba(var(--accent-rgb), .8); }
+@media (max-width: 480px) {
+  .news-card { padding: 18px 16px 14px; }
+  .nw-hi { grid-template-columns: 1fr; }
+  .nw-logo { width: 44px; height: 44px; border-radius: 13px; }
+  .news-card .nw-hd h3 { font-size: 20px; }
+}
 
 .keys-card { width: min(480px, 100%); }
 .keys-list { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; align-items: center; margin: 0; }
@@ -2019,9 +2064,15 @@ html.t-light {
   #fullPlayer.stage.st-idle { cursor: none; }
 }
 @media (max-width: 899px) {
-  #fullPlayer.stage .st-pulse { height: 64px; } #fullPlayer.stage .fp-tt h2 { font-size: clamp(24px, 7.6vw, 32px); } #fullPlayer.stage .st-mark { display: none; }
+  #fullPlayer.stage .st-pulse { height: 56px; } #fullPlayer.stage .fp-tt h2 { font-size: clamp(22px, 6.6vw, 30px); } #fullPlayer.stage .st-mark { display: none; }
   /* the heartbeat line adds height: keep the cover small enough that nothing slides under the top bar */
-  #fullPlayer.stage .fp-art { width: min(80vw, calc(100dvh - 520px), 460px); min-width: 180px; }
+  #fullPlayer.stage .fp-art { width: min(80vw, calc(100dvh - 560px), 460px); min-width: 170px; }
+  #fullPlayer.stage .fp-body { gap: 18px; }
+  #fullPlayer.stage .st-refl { display: none; }
+  /* long names: two lines at most, so the column always fits under the top bar */
+  #fullPlayer.stage .fp-tt h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0 6px; white-space: normal; text-shadow: none; }
+  /* the glow comes from a filter on the wrapper, so the clipped title doesn't cut it into a box */
+  #fullPlayer.stage .fp-tt { filter: drop-shadow(0 0 10px rgba(var(--st), .75)) drop-shadow(0 0 2px rgba(255, 200, 225, .5)); }
   /* edit / heart sit above the title's right end, so the title and artist share one centre line */
   #fullPlayer.stage .fp-titles { margin-top: 38px; }
   #fullPlayer.stage .fp-titles .fp-edit, #fullPlayer.stage .fp-titles .fav-btn { position: absolute; top: -40px; }
@@ -2042,3 +2093,13 @@ html.stage-open #edgeGlow { display: none; }   /* a class, not :has() — :has()
 .fp-stage, .st-floor, .st-ceil, .st-embers, .st-fog { contain: strict; }
 #fullPlayer:not(.open) :is(.st-floor i, .st-ceil i, .st-fog, .st-el, .fp-art-wrap, .fp-titles, #fpPulse) { animation-play-state: paused; }
 .no-anim #fullPlayer.stage :is(.fp-art-wrap, .fp-titles, #fpPulse) { animation: none; }
+
+/* background (phone screen off): nothing animates, the effects layer is gone */
+html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !important; }
+html.bg #fxLayer, html.bg #fpFxLayer { display: none !important; }
+
+/* the player column never slides up under the top bar (centre only while it fits) */
+.fp-body { justify-content: safe center; }
+#fullPlayer .fp-top { z-index: 3; }
+
+#trackList > .top-hero { margin: 0 0 14px; }

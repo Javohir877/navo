@@ -45,6 +45,8 @@ public class PlaybackService extends Service {
 
     private PowerManager.WakeLock wakeLock;
     private boolean foreground = false;
+    /** Set when the notification's X was pressed: the app's own "paused" update that follows must not bring it back. */
+    private static long closedAt = 0;
     private MediaSessionCompat session;
 
     // Last known state, so partial updates (e.g. only play/pause) keep the rest.
@@ -103,6 +105,7 @@ public class PlaybackService extends Service {
                 NavoMediaPlugin.emit("fav");
                 return START_NOT_STICKY;
             case ACTION_CLOSE:
+                closedAt = SystemClock.elapsedRealtime();
                 NavoMediaPlugin.emit("pause");
                 // fall through: remove the notification
             case ACTION_STOP:
@@ -114,6 +117,12 @@ public class PlaybackService extends Service {
                 return START_NOT_STICKY;
             case ACTION_UPDATE:
             default:
+                if (intent != null && !intent.getBooleanExtra("playing", false)
+                        && SystemClock.elapsedRealtime() - closedAt < 4000) {
+                    stopSelf();
+                    return START_NOT_STICKY;
+                }
+                if (intent != null && intent.getBooleanExtra("playing", false)) closedAt = 0;
                 readState(intent);
                 pushMetadata();
                 pushState();
@@ -284,8 +293,21 @@ public class PlaybackService extends Service {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
     }
 
+    /** Navo swiped away from Recents: the WebView (and the sound) is gone, so the notification and the wake lock go too. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        releaseWakeLock();
+        stopForegroundCompat(true);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(NOTIF_ID);
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override
     public void onDestroy() {
+        NotificationManager nmd = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nmd != null) nmd.cancel(NOTIF_ID);
         releaseWakeLock();
         if (session != null) { session.setActive(false); session.release(); }
         super.onDestroy();

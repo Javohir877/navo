@@ -274,6 +274,7 @@
             <img src="img/logo.svg" alt="">
             <div class="about-meta"><b>Navo <span id="aboutVer"></span></b><small id="aboutState">Yangilanish tekshirilmagan</small></div>
             <button class="btn btn-ghost sm" id="checkUpdate">Yangilanishni tekshirish</button>
+            <button class="btn btn-ghost sm" id="showNews"><svg class="i"><use href="#i-gift"/></svg>Nima yangi</button>
             <button class="btn btn-ghost sm desktop-only" id="showKeys"><svg class="i"><use href="#i-keys"/></svg>Tezkor tugmalar</button>
             <button class="btn btn-ghost sm hidden" id="errLogBtn" title="Xatolar jurnalini nusxalash"><svg class="i"><use href="#i-share"/></svg>Xatolar jurnali (<span id="errLogN">0</span>)</button>
           </div>
@@ -496,8 +497,14 @@
 
 <div id="newsModal" class="modal hidden">
   <div class="modal-card glass news-card">
-    <h3 id="newsTitle"></h3>
+    <div class="nw-head">
+      <div class="nw-logo"><img src="img/logo.svg" alt=""></div>
+      <div class="nw-hd"><h3 id="newsTitle"></h3><small id="newsDate"></small></div>
+    </div>
+    <p class="nw-lead" id="newsLead"></p>
+    <div class="nw-hi" id="newsHi"></div>
     <ul id="newsList" class="news-list"></ul>
+    <details class="nw-old" id="newsOld"><summary><svg class="i"><use href="#i-clock"/></svg>Oldingi versiyalar<svg class="i nw-chev"><use href="#i-chev-down"/></svg></summary><div id="newsOldBody"></div></details>
     <div class="modal-actions"><button class="btn btn-primary" id="newsOk">Zo'r</button></div>
   </div>
 </div>
