@@ -2103,3 +2103,52 @@ html.bg #fxLayer, html.bg #fpFxLayer { display: none !important; }
 #fullPlayer .fp-top { z-index: 3; }
 
 #trackList > .top-hero { margin: 0 0 14px; }
+
+/* ---------- focus on hover (mouse only) ----------
+   The song row, menu item or tile under the cursor comes forward (a little larger and higher,
+   on a solid card with a shadow); everything else in the same list steps back: smaller,
+   faded and slightly out of focus. The open section and the playing song stay a touch raised. */
+@media (hover: hover) and (pointer: fine) {
+  .row, .nav-item, .ls-item, .qt {
+    transition: background .2s ease, color .2s ease, opacity .25s ease, filter .25s ease,
+      transform .3s cubic-bezier(.2, .9, .3, 1.2), box-shadow .3s ease;
+  }
+  .row, .ls-item { position: relative; }
+  .track-list { padding-left: 10px; padding-right: 14px; }
+  .list-head { margin-left: 10px; margin-right: 14px; }
+
+  /* the one under the cursor */
+  .row:hover:not(:active) {
+    z-index: 3; transform: translateY(-3px) scale(1.04);
+    background: rgb(var(--lift-bg, 43, 40, 56));
+    box-shadow: 0 16px 30px -12px rgba(0, 0, 0, .8);
+  }
+  .row:hover .t { color: var(--hi); }
+  .row.playing:not(:hover) { z-index: 2; transform: translateY(-1px) scale(1.01); }
+
+  /* the rest step back */
+  .track-list:has(.row:hover) .row:not(:hover),
+  .nav:has(.nav-item:hover) .nav-item:not(:hover),
+  #plSide:has(.ls-item:hover) .ls-item:not(:hover),
+  .qt-grid:has(.qt:hover) .qt:not(:hover) {
+    opacity: .5; filter: blur(1.6px); transform: scale(.96);
+  }
+
+  .nav-item:hover:not(:active), .ls-item:hover:not(:active) {
+    z-index: 2; transform: translateY(-2px) scale(1.06);
+    background: rgb(var(--lift-bg, 43, 40, 56)); color: var(--text);
+    box-shadow: 0 12px 24px -12px rgba(0, 0, 0, .8);
+  }
+  .nav-item.active:not(:active) { transform: scale(1.03); }
+  .qt:hover:not(:active) {
+    z-index: 2; transform: translateY(-3px) scale(1.04);
+    box-shadow: 0 16px 30px -12px rgba(0, 0, 0, .8);
+  }
+}
+.t-dark { --lift-bg: 40, 40, 46; }
+.t-light { --lift-bg: 255, 255, 255; }
+@media (hover: hover) and (pointer: fine) {
+  .t-light .row:hover:not(:active), .t-light .nav-item:hover:not(:active), .t-light .ls-item:hover:not(:active), .t-light .qt:hover:not(:active) {
+    box-shadow: 0 14px 28px -12px rgba(30, 24, 70, .35), 0 0 0 1px rgba(24, 22, 40, .06);
+  }
+}
