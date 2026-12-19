@@ -5043,6 +5043,55 @@ async function boot() {
   }
 }
 
+/* ---------- focus on hover (mouse only) ----------
+   The song, menu item or tile under the cursor comes forward and its neighbours on screen step
+   back (styles: .fx-on / .fx-back). Done here rather than with CSS :hover/:has() because a library
+   can hold thousands of songs: CSS faded and blurred every one of them, on screen or not (about
+   5000 transitions per move). Now one move touches only the dozen or so items you can see, and
+   while a list scrolls the effect rests, so scrolling stays smooth. */
+(() => {
+  const mq = matchMedia('(hover: hover) and (pointer: fine)');
+  const SEL = '.row, .nav-item, .ls-item, .qt';
+  let on = null, back = [], x = -1, y = -1, rest = 0, scrolling = false;
+
+  function neighbours(el) {
+    const clip = (el.closest('.track-list, .lib-list') || el.parentElement).getBoundingClientRect();
+    const top = Math.max(clip.top, 0), bottom = Math.min(clip.bottom, innerHeight), out = [];
+    // siblings are in reading order, so stop at the first one past the visible edge
+    for (const step of ['previousElementSibling', 'nextElementSibling']) {
+      for (let s = el[step], n = 0; s && n < 80; s = s[step], n++) {
+        if (!s.matches(SEL)) continue;
+        const b = s.getBoundingClientRect();
+        if (step === 'previousElementSibling' ? b.bottom < top : b.top > bottom) break;
+        out.push(s);
+      }
+    }
+    return out;
+  }
+  function focus(el) {
+    if (el === on) return;
+    const nb = el ? neighbours(el) : [];
+    const keep = new Set(nb);
+    for (const e of back) if (!keep.has(e)) e.classList.remove('fx-back');
+    for (const e of nb) e.classList.add('fx-back');
+    if (on) on.classList.remove('fx-on');
+    if (el) el.classList.add('fx-on');
+    on = el; back = nb;
+  }
+  const pick = t => (t && t.closest && t.closest(SEL)) || null;
+
+  document.addEventListener('mousemove', e => { x = e.clientX; y = e.clientY; }, { passive: true });
+  document.addEventListener('mouseover', e => { if (mq.matches && !scrolling) focus(e.buttons ? null : pick(e.target)); }, { passive: true });
+  document.addEventListener('mouseout', e => { if (!e.relatedTarget) focus(null); }, { passive: true });
+  // scrolling: drop the effect, bring it back on whatever is under the cursor once it stops
+  addEventListener('scroll', () => {
+    if (!mq.matches) return;
+    if (!scrolling) { scrolling = true; focus(null); }
+    clearTimeout(rest);
+    rest = setTimeout(() => { scrolling = false; if (x >= 0) focus(pick(document.elementFromPoint(x, y))); }, 160);
+  }, { capture: true, passive: true });
+})();
+
 // hooks for the automated checks in electron/main.js (test runs only)
 if (IS_DESKTOP && NAVO.devTest) window.__navo = { renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
