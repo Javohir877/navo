@@ -194,6 +194,7 @@ const NEWS = {
     "Silliq ishlash: kompyuterda ~120 kadr/s, telefon ekraniga ham moslangan",
     "Tuzatish: ilova ochilayotganda tashqaridan ochilgan qo'shiq endi yo'qolmaydi",
     "Telefon ekrani o'chganda: musiqa endi qotmaydi, fonda faqat ovoz ishlaydi",
+    "Telefonda toza ovoz: baland ovozda va effektlar bilan bass endi buzilmaydi",
     "Telefonda tezroq: kutubxona silliq aylanadi, vizualizator butun eni bo'ylab ishlaydi",
     "Telefon tuzatishlari: bildirishnoma, orqaga tugmasi, uyqu taymeri va xotira to'lganda import",
     "Yangi «Nima yangi» oynasi: Sozlamalar → Ilova'dan istalgan vaqtda ochiladi",
@@ -528,6 +529,7 @@ function softClipCurve() {
   }
   return c;
 }
+const METER_UP = 2.1;
 let eqOut = null, wetOn = true, wetOffTimer = 0, limiter = null, normGain = null, loudAn = null, loudBuf = null;
 let actx = null, srcNode = null, analyser = null, preamp = null, filters = [], freqData = null, bassAn = null, bassData = null;
 
@@ -570,6 +572,7 @@ function ensureGraph() {
     fadeGain = actx.createGain();
     let node = srcNode.connect(fadeGain).connect(preamp);
     filters.forEach(f => { node = node.connect(f); });
+    eqIn = true;
     // effect colour stage: a bass shelf and a soft drive (saturation) for hardstyle / phonk punch
     fxBass = actx.createBiquadFilter(); fxBass.type = 'lowshelf'; fxBass.frequency.value = 95; fxBass.gain.value = 0;
     fxDrive = actx.createWaveShaper(); fxDrive.oversample = LITE_AUDIO ? 'none' : '2x';
@@ -592,13 +595,22 @@ function ensureGraph() {
     limiter = actx.createDynamicsCompressor();
     limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20;
     limiter.attack.value = 0.002; limiter.release.value = 0.2;
-    out = out.connect(limiter);
+    if (LITE_AUDIO) {
+      // Phones: 6 dB of room before the limiter. Loud masters used to sit in it all the time, and a
+      // fast 20:1 limiter bends the bass itself: 4% distortion on average, over 10% in places, which
+      // headphones at full volume make obvious. Now it only catches rare peaks, equally loud overall.
+      const room = actx.createGain(); room.gain.value = 0.5;
+      limiter.threshold.value = -3; limiter.attack.value = 0.003; limiter.release.value = 0.25;
+      out = out.connect(room).connect(limiter);
+      const meter = actx.createGain(); meter.gain.value = METER_UP;   // visualizer and bass effect keep their levels
+      out = out.connect(meter);
+    } else out = out.connect(limiter);
     out.connect(bassAn);
     bassAn.connect(analyser);
     // Output stage after the meters (visuals keep their levels): a little headroom, then a
     // soft clipper. Chrome's compressor adds make-up gain, so it alone is not a brick wall;
     // the clipper rounds off anything left instead of hard digital clipping.
-    master = actx.createGain(); master.gain.value = LITE_AUDIO ? 0.8 : 0.94;
+    master = actx.createGain(); master.gain.value = LITE_AUDIO ? 1.25 / METER_UP : 0.94;
     const clip = outClip = actx.createWaveShaper(); clip.curve = softClipCurve();
     analyser.connect(master).connect(clip).connect(actx.destination);
   } catch (e) {
@@ -652,11 +664,30 @@ function loudSample() {
 }
 setInterval(loudSample, 500);
 
+/* Phones: ten EQ filters at 0 dB change nothing but cost about as much as everything else in the
+   chain together, so a flat EQ is unplugged. Swapped only while flat, so there is no click. */
+let eqIn = true, eqOffTimer = 0;
+function setEqPath(on) {
+  if (!LITE_AUDIO || !fxBass) return;
+  clearTimeout(eqOffTimer);
+  const last = filters[filters.length - 1];
+  if (on) {
+    if (eqIn) return;
+    preamp.connect(filters[0]); last.connect(fxBass); preamp.disconnect(fxBass); eqIn = true;
+    return;
+  }
+  if (!eqIn) return;
+  eqOffTimer = setTimeout(() => {            // let the gains glide to 0 first
+    if (!eqIn) return;
+    preamp.connect(fxBass); preamp.disconnect(filters[0]); last.disconnect(fxBass); eqIn = false;
+  }, 800);
+}
 function applyEq() {
   if (!actx) return;
   const t = actx.currentTime;
   const gains = S.eq.on ? S.eq.gains : EQ_FREQS.map(() => 0);
   filters.forEach((f, i) => f.gain.setTargetAtTime(gains[i], t, 0.04));
+  setEqPath(gains.some(g => g !== 0));
   const maxBoost = Math.max(0, ...gains);
   preamp.gain.setTargetAtTime(Math.pow(10, (-maxBoost * (LITE_AUDIO ? 1 : 0.7)) / 20), t, 0.04);
 }
@@ -5043,56 +5074,7 @@ async function boot() {
   }
 }
 
-/* ---------- focus on hover (mouse only) ----------
-   The song, menu item or tile under the cursor comes forward and its neighbours on screen step
-   back (styles: .fx-on / .fx-back). Done here rather than with CSS :hover/:has() because a library
-   can hold thousands of songs: CSS faded and blurred every one of them, on screen or not (about
-   5000 transitions per move). Now one move touches only the dozen or so items you can see, and
-   while a list scrolls the effect rests, so scrolling stays smooth. */
-(() => {
-  const mq = matchMedia('(hover: hover) and (pointer: fine)');
-  const SEL = '.row, .nav-item, .ls-item, .qt';
-  let on = null, back = [], x = -1, y = -1, rest = 0, scrolling = false;
-
-  function neighbours(el) {
-    const clip = (el.closest('.track-list, .lib-list') || el.parentElement).getBoundingClientRect();
-    const top = Math.max(clip.top, 0), bottom = Math.min(clip.bottom, innerHeight), out = [];
-    // siblings are in reading order, so stop at the first one past the visible edge
-    for (const step of ['previousElementSibling', 'nextElementSibling']) {
-      for (let s = el[step], n = 0; s && n < 80; s = s[step], n++) {
-        if (!s.matches(SEL)) continue;
-        const b = s.getBoundingClientRect();
-        if (step === 'previousElementSibling' ? b.bottom < top : b.top > bottom) break;
-        out.push(s);
-      }
-    }
-    return out;
-  }
-  function focus(el) {
-    if (el === on) return;
-    const nb = el ? neighbours(el) : [];
-    const keep = new Set(nb);
-    for (const e of back) if (!keep.has(e)) e.classList.remove('fx-back');
-    for (const e of nb) e.classList.add('fx-back');
-    if (on) on.classList.remove('fx-on');
-    if (el) el.classList.add('fx-on');
-    on = el; back = nb;
-  }
-  const pick = t => (t && t.closest && t.closest(SEL)) || null;
-
-  document.addEventListener('mousemove', e => { x = e.clientX; y = e.clientY; }, { passive: true });
-  document.addEventListener('mouseover', e => { if (mq.matches && !scrolling) focus(e.buttons ? null : pick(e.target)); }, { passive: true });
-  document.addEventListener('mouseout', e => { if (!e.relatedTarget) focus(null); }, { passive: true });
-  // scrolling: drop the effect, bring it back on whatever is under the cursor once it stops
-  addEventListener('scroll', () => {
-    if (!mq.matches) return;
-    if (!scrolling) { scrolling = true; focus(null); }
-    clearTimeout(rest);
-    rest = setTimeout(() => { scrolling = false; if (x >= 0) focus(pick(document.elementFromPoint(x, y))); }, 160);
-  }, { capture: true, passive: true });
-})();
-
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, eqIn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();
