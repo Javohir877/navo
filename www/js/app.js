@@ -185,6 +185,10 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.5.1': [
+    "Navo Pro o'zi yoqiladi: to'lov tasdiqlangach, kalit nusxalash shart emas",
+    "Tushunarli oyna: Navo Pro oynasida ikki oddiy qadam, kalitni qo'lda kiritish zaxira yo'l bo'lib qoldi",
+  ],
   '1.5.0': [
     "Remix saqlash: qo'shiqni Slowed + Reverb, Hardstyle, 8D va boshqa effektlar bilan tayyor fayl qilib oling",
     "Navo Pro: remix saqlashni ochadi, Telegram botda sotib olinadi. Qolgan hamma narsa bepul bo'lib qoladi",
@@ -352,7 +356,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.5.0';
+  return appVer || '1.5.1';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -392,6 +396,7 @@ function showUpdateCard(latest) {
 // "What's new": each NEWS line is "Title: details" (or "Title — details"); the first two lines of a
 // version are its headline cards, the rest a list with an icon picked from the words.
 const NEWS_META = {
+  '1.5.1': { date: '28-dekabr, 2026', lead: "Navo Pro'ni yoqish osonlashdi." },
   '1.5.0': { date: '28-dekabr, 2026', lead: "O'z remixingizni yasang va fayl qilib saqlang." },
   '1.4.0': { date: '16-dekabr, 2026', lead: "Pleyer endi sahnaga aylanadi: neon xona, uchqunlar va musiqa bilan uradigan chiziq." },
   '1.3.9': { date: '14-dekabr, 2026', lead: "Yilingiz yakuni, qo'shiq radiosi, A–B takrorlash va yangi bass effektlari." },
@@ -4494,22 +4499,42 @@ function syncPro() {
   $('#proRow').textContent = on ? `Yoqilgan · yana ${n} kun` : 'Yoqilmagan';
   $('#proState').textContent = on ? `Pro yoqilgan. Yana ${n} kun qoldi.` : PRO.until() ? 'Pro muddati tugadi. Uzaytirsangiz, yana ishlaydi.' : "Navo bepul bo'lib qoladi. Pro unga yangi imkoniyatlar qo'shadi.";
   $('#proBuy').textContent = on ? 'Telegram botda uzaytirish' : 'Telegram botda sotib olish';
+  $('#proAuto').classList.toggle('hidden', !PRO.auto);
+  $('#proWait').textContent = PRO.expecting() && !on ? "To'lov tasdiqlanishi kutilyapti…" : "To'lov tasdiqlangach, hech narsa kiritish shart emas";
 }
 function openPro() {
   syncPro();
   $('#proDev').textContent = PRO.device().replace(/(.{4})/, '$1-');
   $('#proKey').value = '';
+  $('#proMan').open = !PRO.auto;
   $('#proModal').classList.remove('hidden');
 }
 const closePro = () => $('#proModal').classList.add('hidden');
 async function activatePro() {
   const key = $('#proKey').value.trim();
   if (!key) { $('#proKey').focus(); return; }
+  if (key.replace(/[-\s]/g, '').toUpperCase() === PRO.device()) { toast("Bu qurilma kodi. Bu yerga bot yuborgan NAVO-… kaliti kerak"); return; }
   let r = 'bad';
   try { r = await PRO.activate(key); } catch (e) { logErr(e, 'pro'); }
   if (typeof r !== 'number') { toast({ device: 'Bu kalit boshqa qurilma uchun berilgan', ended: 'Bu kalitning muddati tugagan' }[r] || "Kalit noto'g'ri. Botdan to'liq nusxalang"); return; }
   syncPro(); closePro();
   toast(`Navo Pro yoqildi: ${PRO.daysLeft()} kun ✨`);
+}
+// after a purchase Pro turns itself on: asked every 6 s for 15 minutes, then whenever Navo comes back to the front
+let proPoll = 0, proAsk = false;
+async function pullPro(loud) {
+  if (proAsk) return;
+  proAsk = true;
+  let r = null;
+  try { r = await PRO.pull(httpJson); } catch { /* offline or the address is blocked: the key can still be typed in */ }
+  proAsk = false;
+  if (r) { clearInterval(proPoll); PRO.done(); syncPro(); closePro(); toast(`Navo Pro yoqildi: ${PRO.daysLeft()} kun ✨`); }
+  else if (loud) toast(PRO.active() ? `Pro yoqilgan: yana ${PRO.daysLeft()} kun` : r === false ? "To'lov hali tasdiqlanmagan" : "Ulanib bo'lmadi. Kalitni qo'lda kiritish mumkin");
+}
+function watchPro() {
+  clearInterval(proPoll);
+  const t0 = Date.now();
+  proPoll = setInterval(() => { if (Date.now() - t0 > 15 * 60e3) clearInterval(proPoll); else if (!document.hidden) pullPro(); }, 6000);
 }
 const RX = { id: null, name: null, fx: null, busy: false };
 function openRemix(id) {
@@ -4593,10 +4618,13 @@ function initPro() {
   $('#proBuy').addEventListener('click', () => {
     if (!PRO.bot) { toast('Sotuv tez orada ochiladi'); return; }
     const url = `https://t.me/${PRO.bot}?start=${PRO.device()}`;
+    PRO.bought(); syncPro(); if (PRO.auto) watchPro();
     if (IS_DESKTOP) NAVO.openRelease(url); else openOutside(url);
   });
+  $('#proCheck').addEventListener('click', () => pullPro(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && PRO.expecting()) pullPro(); });
   for (const [id, fn] of [['remixModal', closeRemix], ['proModal', closePro]]) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) fn(); });
-  PRO.load().then(syncPro);
+  PRO.load().then(() => { syncPro(); if (PRO.expecting()) pullPro(); });
 }
 
 /* ---------- backup: everything you made in Navo, in one small file (not the music itself) ---------- */
@@ -5199,6 +5227,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { openRemix, pickRemix, saveRemix, openPro, activatePro, RX, renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, eqIn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { openRemix, pickRemix, saveRemix, openPro, activatePro, pullPro, RX, renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, eqIn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();

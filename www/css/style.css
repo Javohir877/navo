@@ -2122,9 +2122,18 @@ html.bg #fxLayer, html.bg #fpFxLayer { display: none !important; }
 .pro-list .i { width: 20px; height: 20px; flex: none; color: rgb(var(--accent-rgb)); }
 .pro-list b, .pro-list small { display: block; }
 .pro-list small { color: var(--text-2); margin-top: 2px; line-height: 1.45; }
-.pro-dev { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 14px; background: rgba(var(--ink), .07); }
-.pro-dev small { display: block; color: var(--text-3); }
-.pro-dev b { font-size: 17px; letter-spacing: .08em; user-select: text; }
-.pro-buy { width: 100%; margin: 12px 0; }
+.pro-steps { list-style: none; counter-reset: s; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.pro-steps li { counter-increment: s; position: relative; padding: 13px 14px 13px 50px; border-radius: 16px; background: rgba(var(--ink), .07); }
+.pro-steps li::before { content: counter(s); position: absolute; left: 13px; top: 13px; width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; background: rgba(var(--accent-rgb), .25); font-size: 13px; font-weight: 800; }
+.pro-steps b, .pro-steps small { display: block; }
+.pro-steps small { color: var(--text-2); margin-top: 2px; line-height: 1.4; }
+.pro-steps .btn { margin-top: 10px; }
+.pro-buy { width: 100%; }
+.pro-man summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--text-2); }
+.pro-card .pro-man p { margin: 10px 0; font-size: 13px; }
+.pro-man b { color: var(--text); user-select: text; }
+.pro-keyrow { display: flex; gap: 8px; }
+.pro-keyrow .pl-input { flex: 1; min-width: 0; height: 42px; }
+.pro-copy { color: rgb(var(--accent-rgb)); font-size: 13px; font-weight: 600; text-decoration: underline; }
 .pro-card .pl-input { margin-bottom: 0; }
 .pro-row { margin-top: 0; }

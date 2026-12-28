@@ -454,7 +454,8 @@ ipcMain.handle('mini-mode', (_e, on) => {
 const API_HOSTS = new Set(['lrclib.net', 'itunes.apple.com', 'api.deezer.com', 'musicbrainz.org', 'api.lyrics.ovh', 'api.github.com']);
 ipcMain.handle('http-json', async (_e, url) => {
   const u = new URL(url);
-  if (u.protocol !== 'https:' || !API_HOSTS.has(u.hostname)) throw new Error('blocked host');
+  const own = /^navo-pro\.[a-z0-9-]+\.workers\.dev$/.test(u.hostname);          // Navo Pro: "is this device paid for?"
+  if (u.protocol !== 'https:' || !(own || API_HOSTS.has(u.hostname))) throw new Error('blocked host');
   const r = await net.fetch(u.toString(), { headers: { 'User-Agent': 'Navo/1.0 ( https://github.com/Javohir877/navo )', Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
   return r.ok ? r.json() : null;
 });

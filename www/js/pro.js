@@ -5,6 +5,7 @@
 'use strict';
 const PUBLIC_KEY = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8EAVcN6AMdXIEdeO9dtWjwuMCOckoE/P5TOa9mADczyJ26tCHVfkWhjVJkIFhkiHU3lgZUxmdVjAVMp/FtR7Xg==';          // printed by: node pro-bot/keygen.js
 const BOT = 'navo_pro_bot';                   // Telegram bot name without @ (empty = not on sale yet)
+const API = 'https://navo-pro.opus-market-api.workers.dev';                               // the bot's cloud address, filled in by pro-bot/deploy.mjs (empty = keys by hand only)
 const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   // no 0/O, 1/I: easy to read out
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
@@ -47,8 +48,21 @@ async function activate(key) {
   if (typeof r === 'number') { set('navo.pro', String(key).trim()); until = r; }
   return r;
 }
+// asks the bot's cloud for this device's key; true when Pro got turned on or longer
+async function pull(getJson) {
+  if (!API) return false;
+  const r = await getJson(`${API}/key/${device()}`);
+  if (!r || !r.key) return false;
+  const end = await check(r.key);
+  if (typeof end !== 'number' || end <= until) return false;
+  await activate(r.key);
+  return true;
+}
+// worth asking on its own: a purchase was started in the last 3 days, or a paid Pro is ending / ended
+const expecting = () => !!API && (now() - (+get('navo.proBuy') || 0) < 3 * 864e5 || (!!get('navo.pro') && until - now() < 3 * 864e5));
 window.NavoPro = {
-  load, activate, device, bot: BOT,
+  load, activate, pull, expecting, device, bot: BOT, auto: !!API,
+  bought: () => set('navo.proBuy', String(Date.now())), done: () => set('navo.proBuy', '0'),
   active: () => until > now(),
   until: () => until,
   daysLeft: () => Math.max(0, Math.ceil((until - now()) / 864e5)),

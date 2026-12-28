@@ -513,10 +513,18 @@
     <ul class="pro-list">
       <li><svg class="i"><use href="#i-save"/></svg><span><b>Remix saqlash</b><small>Slowed, Reverb, 8D, Hardstyle — tayyor qo'shiq fayli bo'lib chiqadi</small></span></li>
     </ul>
-    <div class="pro-dev"><span><small>Qurilma kodi</small><b id="proDev"></b></span><button class="btn btn-ghost sm" id="proCopy">Nusxalash</button></div>
-    <button class="btn btn-primary pro-buy" id="proBuy">Telegram botda sotib olish</button>
-    <input id="proKey" class="pl-input" autocomplete="off" spellcheck="false" placeholder="Bot yuborgan kalit: NAVO-…">
-    <div class="modal-actions"><button class="btn btn-ghost" id="proClose">Yopish</button><button class="btn btn-primary" id="proOk">Yoqish</button></div>
+    <ol class="pro-steps">
+      <li><b>Botda muddatni tanlab, to'lang</b><small>Telegram ochiladi, START bosing</small>
+        <button class="btn btn-primary pro-buy" id="proBuy">Telegram botda sotib olish</button></li>
+      <li id="proAuto"><b>Pro shu yerda o'zi yoqiladi</b><small id="proWait"></small>
+        <button class="btn btn-ghost sm" id="proCheck">Tekshirish</button></li>
+    </ol>
+    <details class="pro-man" id="proMan"><summary>Kalitni qo'lda kiritish</summary>
+      <p class="edit-note">Bot yuborgan, <b>NAVO-</b> bilan boshlanadigan uzun yozuvni to'liq qo'ying.</p>
+      <div class="pro-keyrow"><input id="proKey" class="pl-input" autocomplete="off" spellcheck="false" placeholder="NAVO-…"><button class="btn btn-primary" id="proOk">Yoqish</button></div>
+      <p class="edit-note">Bot qurilma kodini so'rasa: <b id="proDev"></b> <button class="pro-copy" id="proCopy">nusxalash</button></p>
+    </details>
+    <div class="modal-actions"><button class="btn btn-ghost" id="proClose">Yopish</button></div>
   </div>
 </div>
 
