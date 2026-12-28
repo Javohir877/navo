@@ -363,6 +363,21 @@ ipcMain.handle('save-file', async (_e, name, text) => {
   shell.showItemInFolder(r.filePath);
   return r.filePath;
 });
+// a finished remix (m4a / wav); the user picks where it goes
+ipcMain.handle('save-audio', async (_e, name, bytes) => {
+  if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes)) || bytes.byteLength > 1e9) return null;
+  const ext = /\.wav$/i.test(name) ? 'wav' : 'm4a';
+  const safe = String(name || 'Remix').replace(/\.(m4a|wav)$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 120) || 'Remix';
+  let to = process.env.NAVO_SHOT && process.env.NAVO_SAVE;          // tests: no dialog
+  if (to) to = path.join(to, `${safe}.${ext}`);
+  else {
+    const r = await dialog.showSaveDialog(win, { title: 'Remixni saqlash', defaultPath: path.join(app.getPath('music'), `${safe}.${ext}`), filters: [{ name: 'Audio', extensions: [ext] }] });
+    if (r.canceled || !r.filePath) return null;
+    to = r.filePath;
+  }
+  await fsp.writeFile(to, Buffer.from(bytes));
+  return to;
+});
 ipcMain.handle('gpu-info', () => {
   const st = app.getGPUFeatureStatus();
   return { accelerated: String(st.gpu_compositing || '').startsWith('enabled'), status: st };
@@ -401,7 +416,8 @@ ipcMain.handle('open-search', (_e, q, images) => {
 ipcMain.handle('app-version', () => app.getVersion());
 // Opens Navo's own download / release pages in the browser (nothing else).
 ipcMain.handle('open-release', (_e, url) => {
-  if (typeof url === 'string' && url.startsWith('https://github.com/Javohir877/navo/')) shell.openExternal(url);
+  if (typeof url !== 'string') return;
+  if (url.startsWith('https://github.com/Javohir877/navo/') || /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Z0-9]{8}$/.test(url)) shell.openExternal(url);
 });
 /* Window buttons (minimise / maximise / close) follow the app theme: dark icons on Oq */
 let winSymbols = '#f6f5fb';

@@ -12,3 +12,6 @@ android/app/src/main/assets/public/
 android/capacitor-cordova-android-plugins/build/
 www/__demo/
 release-out/
+# Navo Pro bot: signing key, customers and bot token — never publish them
+pro-bot/data/
+pro-bot/.env

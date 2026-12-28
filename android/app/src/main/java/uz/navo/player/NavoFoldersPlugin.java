@@ -183,6 +183,59 @@ public class NavoFoldersPlugin extends Plugin {
         }
     }
 
+    /** Saves a finished remix, sent in base64 pieces, to Music/Navo (before Android 10: the share sheet). */
+    @PluginMethod
+    public void saveAudio(PluginCall call) {
+        String data = call.getString("data");
+        String name = safeName(call.getString("name", "Remix.m4a"));
+        String mime = call.getString("mime", "audio/mp4");
+        if (data == null) { call.reject("no data"); return; }
+        File dir = new File(getContext().getCacheDir(), "share");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        File f = new File(dir, name);
+        try {
+            try (OutputStream os = new FileOutputStream(f, !Boolean.TRUE.equals(call.getBoolean("first", false)))) {
+                os.write(android.util.Base64.decode(data, android.util.Base64.DEFAULT));
+            }
+            if (!Boolean.TRUE.equals(call.getBoolean("last", false))) { call.resolve(); return; }
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, "Remixni saqlash");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(chooser);
+                call.resolve();
+                return;
+            }
+            ContentResolver cr = getContext().getContentResolver();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.Audio.Media.MIME_TYPE, mime);
+            v.put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, "Music/Navo");
+            Uri uri = cr.insert(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new Exception("insert failed");
+            try (InputStream in = new java.io.FileInputStream(f); OutputStream os = cr.openOutputStream(uri)) {
+                if (os == null) throw new Exception("no stream");
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) os.write(b, 0, n);
+            } catch (Exception e) {
+                cr.delete(uri, null, null);
+                throw e;
+            }
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            call.resolve();
+        } catch (Exception e) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            call.reject("save failed");
+        }
+    }
+
     /** Share sheet for a small text file (the backup): Files, Drive, Telegram… keep it. */
     @PluginMethod
     public void shareFile(PluginCall call) {

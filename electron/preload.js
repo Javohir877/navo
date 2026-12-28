@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('navo', {
   onOpenPaths: cb => ipcRenderer.on('open-paths', (_e, p) => cb(p)),
   saveImage: (dataUrl, name) => ipcRenderer.invoke('save-image', dataUrl, name),
   saveFile: (name, text) => ipcRenderer.invoke('save-file', name, text),
+  saveAudio: (name, bytes) => ipcRenderer.invoke('save-audio', name, bytes),
   watchSet: dirs => ipcRenderer.invoke('watch-set', dirs),
   watchScan: dirs => ipcRenderer.invoke('watch-scan', dirs),
   pickWatchFolder: () => ipcRenderer.invoke('pick-watch-folder'),

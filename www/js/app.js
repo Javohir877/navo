@@ -185,6 +185,12 @@ async function setMini(on) {
 function openOutside(url) { location.href = url; }
 const RELEASES = 'https://github.com/Javohir877/navo/releases/latest/download/';
 const NEWS = {
+  '1.5.0': [
+    "Remix saqlash: qo'shiqni Slowed + Reverb, Hardstyle, 8D va boshqa effektlar bilan tayyor fayl qilib oling",
+    "Navo Pro: remix saqlashni ochadi, Telegram botda sotib olinadi. Qolgan hamma narsa bepul bo'lib qoladi",
+    "Qayerdan topiladi: qo'shiq menyusida «Remix qilib saqlash» yoki Sozlamalar → Effektlar → Saqlash",
+    "Kutubxonaga qo'shish: tayyor remix bir bosishda qo'shiqlaringiz yoniga tushadi, muqovasi bilan",
+  ],
   '1.4.0': [
     "Yangi «Sahna» ko'rinishi: to'liq pleyerda yuqori o'ngdagi rasm tugmasi bilan yoqiladi",
     "Yurak urishi chizig'i: katta porlovchi nom ostida musiqaga qarab urib turadi",
@@ -346,7 +352,7 @@ async function getAppVersion() {
     if (IS_DESKTOP) appVer = await NAVO.appVersion();
     else { const A = window.capacitorApp && window.capacitorApp.App; if (A) appVer = (await A.getInfo()).version; }
   } catch { /* */ }
-  return appVer || '1.4.0';
+  return appVer || '1.5.0';
 }
 function updateUrl() {
   if (!IS_DESKTOP) return RELEASES + 'Navo.apk';
@@ -386,6 +392,7 @@ function showUpdateCard(latest) {
 // "What's new": each NEWS line is "Title: details" (or "Title — details"); the first two lines of a
 // version are its headline cards, the rest a list with an icon picked from the words.
 const NEWS_META = {
+  '1.5.0': { date: '28-dekabr, 2026', lead: "O'z remixingizni yasang va fayl qilib saqlang." },
   '1.4.0': { date: '16-dekabr, 2026', lead: "Pleyer endi sahnaga aylanadi: neon xona, uchqunlar va musiqa bilan uradigan chiziq." },
   '1.3.9': { date: '14-dekabr, 2026', lead: "Yilingiz yakuni, qo'shiq radiosi, A–B takrorlash va yangi bass effektlari." },
   '1.3.8': { date: '14-dekabr, 2026', lead: 'Yangi logo.' },
@@ -3690,6 +3697,7 @@ function openMenu(id, x, y) {
     `<button data-m="artist">${icon('user')}Ijrochiga o'tish</button>` +
     (t.album ? `<button data-m="album">${icon('disc')}Albomga o'tish</button>` : '') +
     `<button data-m="edit">${icon('edit')}Nomi va rasmini o'zgartirish</button>` +
+    `<button data-m="remix">${icon('save')}Remix qilib saqlash<span class="pro-tag">PRO</span></button>` +
     (IS_DESKTOP ? `<button data-m="reveal">${icon('open')}Papkada ko'rsatish</button>` : '') +
     `<hr><button data-m="remove" class="danger">${icon('trash')}Kutubxonadan o'chirish</button>`;
   m.classList.remove('fx-menu');
@@ -3708,6 +3716,7 @@ function openMenu(id, x, y) {
     else if (a === 'plrm') plRemove(S.view.slice(3), id);
     else if (a === 'fav') toggleFav(id);
     else if (a === 'edit') openEdit(id);
+    else if (a === 'remix') openRemix(id);
     else if (a === 'artist') { closeFull(); setView('ar:' + encodeURIComponent(artistOf(t))); }
     else if (a === 'album') { closeFull(); setView('al:' + encodeURIComponent(albumKey(t))); }
     else if (a === 'reveal') NAVO.showInFolder(t.path);
@@ -4478,6 +4487,118 @@ function initSetTabs() {
   }, { passive: true });
 }
 
+/* ---------- Navo Pro and remix saving (engine: remix.js, licence: pro.js) ---------- */
+const PRO = window.NavoPro;
+function syncPro() {
+  const on = PRO.active(), n = PRO.daysLeft();
+  $('#proRow').textContent = on ? `Yoqilgan · yana ${n} kun` : 'Yoqilmagan';
+  $('#proState').textContent = on ? `Pro yoqilgan. Yana ${n} kun qoldi.` : PRO.until() ? 'Pro muddati tugadi. Uzaytirsangiz, yana ishlaydi.' : "Navo bepul bo'lib qoladi. Pro unga yangi imkoniyatlar qo'shadi.";
+  $('#proBuy').textContent = on ? 'Telegram botda uzaytirish' : 'Telegram botda sotib olish';
+}
+function openPro() {
+  syncPro();
+  $('#proDev').textContent = PRO.device().replace(/(.{4})/, '$1-');
+  $('#proKey').value = '';
+  $('#proModal').classList.remove('hidden');
+}
+const closePro = () => $('#proModal').classList.add('hidden');
+async function activatePro() {
+  const key = $('#proKey').value.trim();
+  if (!key) { $('#proKey').focus(); return; }
+  let r = 'bad';
+  try { r = await PRO.activate(key); } catch (e) { logErr(e, 'pro'); }
+  if (typeof r !== 'number') { toast({ device: 'Bu kalit boshqa qurilma uchun berilgan', ended: 'Bu kalitning muddati tugagan' }[r] || "Kalit noto'g'ri. Botdan to'liq nusxalang"); return; }
+  syncPro(); closePro();
+  toast(`Navo Pro yoqildi: ${PRO.daysLeft()} kun ✨`);
+}
+const RX = { id: null, name: null, fx: null, busy: false };
+function openRemix(id) {
+  const t = S.tracks.get(id);
+  if (!t) return;
+  if (RX.busy) { $('#remixModal').classList.remove('hidden'); return; }
+  RX.id = id;
+  $('#rxImg').src = thumbFor(t); $('#rxTitle').textContent = t.title; $('#rxArtist').textContent = artistOf(t);
+  const custom = !S.fx.preset, start = custom ? 'Hozirgi sozlama' : S.fx.preset === 'Oddiy' ? 'Slowed + Reverb' : S.fx.preset;
+  $('#rxPresets').innerHTML = (custom ? ['Hozirgi sozlama'] : []).concat(Object.keys(FX_PRESETS).filter(n => n !== 'Oddiy'))
+    .map(n => `<button class="preset" data-rx="${esc(n)}">${esc(n)}</button>`).join('');
+  pickRemix(start);
+  $('#rxProg').classList.add('hidden');
+  $('#remixModal').classList.remove('hidden');
+}
+function pickRemix(name) {
+  if (RX.busy) return;
+  RX.name = name; RX.fx = FX_PRESETS[name] || { ...S.fx };
+  $$('#rxPresets .preset').forEach(b => b.classList.toggle('active', b.dataset.rx === name));
+  const t = S.tracks.get(RX.id), eq = S.eq.on && S.eq.gains.some(g => g !== 0);
+  $('#rxNote').textContent = `Uzunligi ${fmtTime((t.duration || 0) / RX.fx.speed)}. ${eq ? "Ekvalayzer sozlamangiz ham qo'shiladi. " : ''}Asl qo'shiq o'zgarmaydi.`;
+}
+const closeRemix = () => $('#remixModal').classList.add('hidden');   // a render in progress goes on behind it
+async function remixCover(t) {
+  try {
+    const im = await loadImage(t.artKey ? (await DB.get('art', t.artKey).catch(() => null)) || thumbFor(t) : thumbFor(t)), c = document.createElement('canvas');
+    c.width = c.height = 600; const g = c.getContext('2d'), k = Math.max(600 / im.width, 600 / im.height);
+    g.drawImage(im, (600 - im.width * k) / 2, (600 - im.height * k) / 2, im.width * k, im.height * k);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    return b ? new Uint8Array(await b.arrayBuffer()) : null;
+  } catch { return null; }
+}
+async function saveRemix() {
+  if (RX.busy) return;
+  if (!PRO.active()) { closeRemix(); openPro(); return; }
+  const t = S.tracks.get(RX.id);
+  if (!t) return;
+  if ((t.duration || 0) / RX.fx.speed > (IS_DESKTOP ? 30 : 10) * 60) { toast(`Juda uzun: remix ${IS_DESKTOP ? 30 : 10} daqiqagacha bo'ladi`); return; }
+  const bar = $('#rxProg'), label = RX.name === 'Hozirgi sozlama' ? 'Remix' : RX.name;
+  const show = p => { bar.style.setProperty('--p', p); $('span', bar).textContent = Math.round(p * 100) + '%'; };
+  RX.busy = true; $('#rxSave').disabled = true; bar.classList.remove('hidden'); show(0);
+  try {
+    const bytes = await trackBytes(t);
+    if (!bytes) throw new Error('no file');
+    const title = `${t.title} (${label})`;
+    const { blob, ext } = await window.NavoRemix.make(bytes,
+      { fx: { ...RX.fx }, eq: S.eq.on ? S.eq.gains.slice() : null, normDb: normDbFor(t), lite: LITE_AUDIO },
+      { EQ_FREQS, softClipCurve, driveCurve, makeImpulse, makeHallImpulse, makeAlgoReverb },
+      { title, artist: t.artist, album: t.album, cover: await remixCover(t) }, show);
+    const name = `${artistOf(t)} - ${t.title}`.slice(0, 50).trim() + ` (${label}).${ext}`;   // Android cuts names at 80, the ending must survive
+    const add = fn => toast('Remix saqlandi ✓', false, { label: "Kutubxonaga qo'shish", fn });
+    if (IS_DESKTOP) {
+      const p = await NAVO.saveAudio(name, await blob.arrayBuffer());
+      if (p) { closeRemix(); add(async () => addDesktopItems(await NAVO.parsePaths([p]))); }
+    } else if (NativeFolders && NativeFolders.saveAudio) {
+      const STEP = 768 * 1024;                       // small pieces: the bridge carries text only
+      for (let i = 0; i < blob.size; i += STEP) {
+        const u = new Uint8Array(await blob.slice(i, i + STEP).arrayBuffer());
+        let s = ''; for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode.apply(null, u.subarray(k, k + 8192));
+        await NativeFolders.saveAudio({ name, mime: blob.type, data: btoa(s), first: i === 0, last: i + STEP >= blob.size });
+      }
+      closeRemix(); add(() => importFiles([new File([blob], name, { type: blob.type })]));
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      closeRemix(); toast('Remix saqlandi ✓');
+    }
+  } catch (e) { console.warn(e); logErr(e, 'remix'); toast("Remixni saqlab bo'lmadi"); }
+  RX.busy = false; $('#rxSave').disabled = false; bar.classList.add('hidden');
+}
+function initPro() {
+  $('#rxPresets').addEventListener('click', e => { const b = e.target.closest('[data-rx]'); if (b) pickRemix(b.dataset.rx); });
+  $('#rxSave').addEventListener('click', saveRemix);
+  $('#rxCancel').addEventListener('click', closeRemix);
+  $('#fxSave').addEventListener('click', () => S.currentId ? openRemix(S.currentId) : toast("Avval qo'shiq tanlang"));
+  $('#proOpen').addEventListener('click', openPro);
+  $('#proClose').addEventListener('click', closePro);
+  $('#proOk').addEventListener('click', activatePro);
+  $('#proKey').addEventListener('keydown', e => { if (e.key === 'Enter') activatePro(); });
+  $('#proCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(PRO.device()); toast('Kod nusxalandi ✓'); } catch { toast("Nusxalab bo'lmadi: kodni qo'lda yozing"); } });
+  $('#proBuy').addEventListener('click', () => {
+    if (!PRO.bot) { toast('Sotuv tez orada ochiladi'); return; }
+    const url = `https://t.me/${PRO.bot}?start=${PRO.device()}`;
+    if (IS_DESKTOP) NAVO.openRelease(url); else openOutside(url);
+  });
+  for (const [id, fn] of [['remixModal', closeRemix], ['proModal', closePro]]) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) fn(); });
+  PRO.load().then(syncPro);
+}
+
 /* ---------- backup: everything you made in Navo, in one small file (not the music itself) ---------- */
 const BACKUP_KEYS = ['navo.state', 'navo.playlists', 'navo.daily', 'navo.watch'];
 async function makeBackup() {
@@ -4713,6 +4834,7 @@ function bind() {
   $('#battGo').addEventListener('click', battAsk);
   $('#battLater').addEventListener('click', () => $('#battModal').classList.add('hidden'));
   $('#battModal').addEventListener('pointerdown', e => { if (e.target.id === 'battModal') $('#battModal').classList.add('hidden'); });
+  initPro();
   $('#backupMake').addEventListener('click', makeBackup);
   $('#backupLoad').addEventListener('click', () => { const i = $('#backupInput'); i.value = ''; i.click(); });
   $('#backupInput').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) loadBackup(f); });
@@ -4877,7 +4999,7 @@ function bind() {
     else if (e.key.toLowerCase() === 'b' && (e.ctrlKey || e.metaKey) && IS_DESKTOP) { e.preventDefault(); setCompact(!S.compact); }
     else if (e.key.toLowerCase() === 'm' && (e.ctrlKey || e.metaKey) && e.shiftKey && IS_DESKTOP) { e.preventDefault(); setMini(!miniOn); }
     else if (e.key === '?' && IS_DESKTOP) { $('#keysModal').classList.contains('hidden') ? openKeys() : closeKeys(); }
-    else if (e.key === 'Escape') { if (!$('#shareModal').classList.contains('hidden')) closeShare(); else if (WR.el) closeWrapped(); else if (!$('#plModal').classList.contains('hidden')) $('#plCancel').click(); else if (!$('#editModal').classList.contains('hidden')) closeEdit(); else if (!$('#keysModal').classList.contains('hidden')) closeKeys(); else if (!$('#newsModal').classList.contains('hidden')) $('#newsModal').classList.add('hidden'); else if (miniOn) setMini(false); else { closeMenu(); closeFull(); } }
+    else if (e.key === 'Escape') { if (!$('#proModal').classList.contains('hidden')) closePro(); else if (!$('#remixModal').classList.contains('hidden')) closeRemix(); else if (!$('#shareModal').classList.contains('hidden')) closeShare(); else if (WR.el) closeWrapped(); else if (!$('#plModal').classList.contains('hidden')) $('#plCancel').click(); else if (!$('#editModal').classList.contains('hidden')) closeEdit(); else if (!$('#keysModal').classList.contains('hidden')) closeKeys(); else if (!$('#newsModal').classList.contains('hidden')) $('#newsModal').classList.add('hidden'); else if (miniOn) setMini(false); else { closeMenu(); closeFull(); } }
     else if (e.key.toLowerCase() === 'l' && S.currentId) { if (!$('#fullPlayer').classList.contains('open')) openFull(); toggleLyrics(); }
   });
 
@@ -4921,6 +5043,8 @@ function bind() {
   if (!IS_DESKTOP && CapApp) {
     CapApp.addListener('backButton', () => {
       if (WR.el) closeWrapped();
+      else if (!$('#proModal').classList.contains('hidden')) closePro();
+      else if (!$('#remixModal').classList.contains('hidden')) closeRemix();
       else if (!$('#shareModal').classList.contains('hidden')) closeShare();
       else if ($('#battModal') && !$('#battModal').classList.contains('hidden')) $('#battModal').classList.add('hidden');
       else if (!$('#plModal').classList.contains('hidden')) { if (plAsk.cancel) plAsk.cancel(); }
@@ -5075,6 +5199,6 @@ async function boot() {
 }
 
 // hooks for the automated checks in electron/main.js (test runs only)
-if (IS_DESKTOP && NAVO.devTest) window.__navo = { renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, eqIn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
+if (IS_DESKTOP && NAVO.devTest) window.__navo = { openRemix, pickRemix, saveRemix, openPro, activatePro, RX, renderNews, audio, boom, fxOrigin, applyStyle, openWrapped, wrGo, startRadio, abPress, AB, DAILY, HOURS, MIX, saveQueueAsPl, openMenu, setView, logErr, errLog: () => JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'), makeAlgoReverb, makeImpulse, makeHallImpulse, showUpdateCard, setMini, coverCandidates, fetchLyrics, findCoverOnline, openEdit, closeEdit, loadIndex, openFull, toggleLyrics, openLyEdit, S, setFxPreset, toast, W, DB, PL, plSave, addDesktopItems, pruneMissing, getGone: () => GONE, DAILY, dayKey, syncWatch, renderWatch, saveWatch, audioDbg: () => ({ algo: !!algoRev, raw: loudAn ? (loudAn.getFloatTimeDomainData(loudBuf), +(10 * Math.log10(loudBuf.reduce((s, x) => s + x * x, 0) / loudBuf.length + 1e-12)).toFixed(1)) : null, ng: normGain ? +normGain.gain.value.toFixed(3) : null, fade: fadeGain ? fadeGain.gain.value : null, outClip, lite: LITE_AUDIO, wetOn, eqIn, red: limiter ? limiter.reduction : null, state: actx && actx.state, an: analyser }) };
 boot().then(() => showNewsIfUpdated()).catch(() => {});
 })();

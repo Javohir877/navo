@@ -2103,3 +2103,28 @@ html.bg #fxLayer, html.bg #fpFxLayer { display: none !important; }
 #fullPlayer .fp-top { z-index: 3; }
 
 #trackList > .top-hero { margin: 0 0 14px; }
+
+/* ---------- Navo Pro and remix saving ---------- */
+.pro-tag { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 7px; background: var(--accent); color: var(--on-accent); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; line-height: 1.4; vertical-align: middle; }
+#menu .pro-tag { margin-left: auto; }
+.rx-card { width: min(470px, calc(100vw - 32px)); }
+.rx-song { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; min-width: 0; }
+.rx-song img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none; }
+.rx-song span { min-width: 0; }
+.rx-song b, .rx-song small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-song small { color: var(--text-3); margin-top: 2px; }
+.rx-card p.edit-note { margin: 14px 0 0; font-size: 13px; }
+.rx-prog { position: relative; height: 26px; margin-top: 16px; border-radius: 13px; overflow: hidden; background: rgba(var(--ink), .1); }
+.rx-prog i { position: absolute; inset: 0; background: rgba(var(--accent-rgb), .55); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .2s linear; }
+.rx-prog span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; }
+.pro-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.pro-list li { display: flex; gap: 12px; align-items: flex-start; }
+.pro-list .i { width: 20px; height: 20px; flex: none; color: rgb(var(--accent-rgb)); }
+.pro-list b, .pro-list small { display: block; }
+.pro-list small { color: var(--text-2); margin-top: 2px; line-height: 1.45; }
+.pro-dev { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 14px; background: rgba(var(--ink), .07); }
+.pro-dev small { display: block; color: var(--text-3); }
+.pro-dev b { font-size: 17px; letter-spacing: .08em; user-select: text; }
+.pro-buy { width: 100%; margin: 12px 0; }
+.pro-card .pl-input { margin-bottom: 0; }
+.pro-row { margin-top: 0; }
